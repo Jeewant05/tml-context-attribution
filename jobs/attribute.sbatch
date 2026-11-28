@@ -40,6 +40,10 @@
 module reset
 module load Miniforge3
 source activate ~/.conda/envs/tml_a100
+# Use the env's python by full path: a job submitted from an already-activated shell can end up
+# with plain `python` lacking torch (job 9097113 failed this way). Stop early if the env is broken.
+PY="$HOME/.conda/envs/tml_a100/bin/python"
+"$PY" -c "import torch, transformers" || { echo "tml_a100 env not usable; aborting" >&2; exit 1; }
 cd ~/tml
 nvidia-smi --query-gpu=name,memory.total --format=csv
 # Record which data this run used (run.json also stores the hashes).
@@ -47,7 +51,7 @@ sha256sum ~/repo/data/prompts.jsonl outputs/generations.jsonl
 git -C ~/repo log -1 --format='prompts.jsonl from commit %h (%cd)' -- data/prompts.jsonl
 export HF_HUB_OFFLINE=1  # both models must load from disk on the compute node
 # --shard-count must equal the number of tasks in --array above (0-7 = 8).
-python src/attribute.py rank \
+"$PY" src/attribute.py rank \
   --prompts ~/repo/data/prompts.jsonl --generations outputs/generations.jsonl \
   --out-dir outputs/scores \
   --shard-index "$SLURM_ARRAY_TASK_ID" --shard-count 8

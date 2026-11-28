@@ -15,8 +15,12 @@
 module reset
 module load Miniforge3
 source activate ~/.conda/envs/tml_a100
+# Use the env's python by full path: a job submitted from an already-activated shell can end up
+# with plain `python` lacking torch (job 9097113 failed this way). Stop early if the env is broken.
+PY="$HOME/.conda/envs/tml_a100/bin/python"
+"$PY" -c "import torch, transformers" || { echo "tml_a100 env not usable; aborting" >&2; exit 1; }
 cd ~/tml
 nvidia-smi --query-gpu=name,memory.total --format=csv
-python src/dry_run.py --data data/nq/*.jsonl.gz --n 50 --seed 1 \
+"$PY" src/dry_run.py --data data/nq/*.jsonl.gz --n 50 --seed 1 \
   --conditions link,link_both,link_override,caps,two_copy,two_copy_both,two_copy_override \
   --out out/pilot_$SLURM_JOB_ID
