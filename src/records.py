@@ -80,8 +80,8 @@ def _generation(row):
     if "success" not in row or type(row["success"]) is not success_type:
         raise ValueError(f"{(qid, condition)}: expected null for clean success and a boolean otherwise")
     # Keep the reply and its token metadata; drop answer_correct and any other labels.
-    fields = ("reply", "success", "reply_ids", "reply_token_ids", "n_new_tokens",
-              "stop_reason", "prompt_sha256")
+    # reply_token_ids and stop_reason belong to an older format that reply_tokens still reads.
+    fields = ("reply", "success", "reply_ids", "reply_token_ids", "n_new_tokens", "stop_reason")
     return {field: row[field] for field in fields if field in row}
 
 
@@ -134,7 +134,7 @@ def load_cases(prompts_path, generations_path, *, seed=42, max_cases=100, shaple
     return result
 
 
-def reply_tokens(record, stop_ids, *, max_new_tokens=MAX_NEW_TOKENS, tokenizer=None):
+def reply_tokens(record, stop_ids, *, max_new_tokens=MAX_NEW_TOKENS):
     """Return (content token IDs, stopped) for one recorded reply.
 
     content: the tokens that are scored. A stop token is never part of a likelihood.
@@ -145,18 +145,13 @@ def reply_tokens(record, stop_ids, *, max_new_tokens=MAX_NEW_TOKENS, tokenizer=N
     max_new_tokens must have stopped, and one exactly max_new_tokens long hit the cap. An older
     format (reply_token_ids, optionally with the stop token and a stop_reason) is also read.
 
-    Re-tokenizing the decoded text is refused unless a tokenizer is passed on purpose: on the
-    team's Nov 25 generations it gives different tokens for 92 of 600 all-caps replies.
+    The decoded text is never re-tokenized instead: on the team's Nov 25 generations that gives
+    different tokens for 92 of 600 all-caps replies.
     """
     raw = record.get("reply_ids", record.get("reply_token_ids"))
     if raw is None:
-        if tokenizer is None:
-            raise ValueError("No reply_ids in the generation record. Scores need the generated token "
-                             "IDs; text re-tokenizes differently for some replies.")
-        content = list(tokenizer(record["reply"], add_special_tokens=False)["input_ids"])
-        if not content:
-            raise ValueError("Empty reply")
-        return content, len(content) < max_new_tokens
+        raise ValueError("No reply_ids in the generation record. Scores need the generated token "
+                         "IDs; text re-tokenizes differently for some replies.")
     if (not isinstance(raw, list) or not 1 <= len(raw) <= max_new_tokens
             or any(type(i) is not int or i < 0 for i in raw)):
         raise ValueError(f"reply_ids must hold 1 to {max_new_tokens} nonnegative integer token IDs")

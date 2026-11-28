@@ -139,10 +139,13 @@ class QwenScorer:
         model ranks it. With stop_ids, the position after the last token must pick a stop
         token, and stop_gap is measured the same way against the best stop token.
 
-        The caller compares max_gap with a tolerance. Batched bfloat16 generation and this
-        one-sequence pass round differently, so a correct reply can show a gap of a few
-        hundredths at a near-tie. A reply generated from a different prompt shows gaps of
-        whole logits. top2_gap (top choice minus runner-up) is reported for the first mismatch
+        The caller compares max_gap with a tolerance. Qwen3 returns bfloat16 logits, whose step
+        is 0.0625 for |logit| in [8, 16), 0.125 in [16, 32) and 0.25 in [32, 64). Batched,
+        left-padded, cached generation and this one-sequence pass round differently, so a
+        correct reply can miss the top choice by one or two of those steps at a near-tie
+        (0.125 at most in local bfloat16 tests). A reply paired with the wrong prompt misses by
+        far more: about 1 logit at the least on one reply and 17 or more on the other in the
+        same tests. top2_gap (top choice minus runner-up) is reported for the first mismatch
         only; it can be small even for a wrong reply, so it is not used to decide.
         """
         self._validate(prompt_ids)

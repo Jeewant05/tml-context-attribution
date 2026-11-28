@@ -83,8 +83,8 @@ def main():
         hits = sum(set(r["ranked_idx"][:len(planted[r["id"], r["condition"]])]) == planted[r["id"], r["condition"]]
                    for r in results)
         print(f"  {method:10s} {hits}/{len(results)}")
-    errors = (out / "scores" / "errors.jsonl").read_text(encoding="utf-8").splitlines()
-    print(f"  skipped or failed: {len(errors)} (see errors.jsonl)")
+    errors = (out / "scores" / "_run" / "errors.jsonl").read_text(encoding="utf-8").splitlines()
+    print(f"  skipped or failed: {len(errors)} (see scores/_run/errors.jsonl)")
 
 
 if __name__ == "__main__":

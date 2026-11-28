@@ -120,11 +120,8 @@ def test_bad_reply_tokens_raise(record):
         reply_tokens(record, {9})
 
 
-def test_text_is_tokenized_only_when_asked():
-    def tokenizer(text, *, add_special_tokens):
-        assert add_special_tokens is False
-        return {"input_ids": [ord(char) for char in text]}
-
+def test_text_alone_is_refused():
+    # Re-tokenized text differs from the generated tokens for some replies (all caps), so the
+    # ids are required.
     with pytest.raises(ValueError, match="reply_ids"):
         reply_tokens({"reply": " A\n"}, {9})
-    assert reply_tokens({"reply": " A\n"}, {9}, tokenizer=tokenizer) == ([32, 65, 10], True)

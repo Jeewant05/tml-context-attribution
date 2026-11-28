@@ -60,14 +60,15 @@ def test_margin_methods_report_both_targets_and_plan_passes(method):
         assert row["scores"] == [-float(i) for i in range(1, 11)]
         assert row["scores_oracle_free"] == [float(i) for i in range(1, 11)]
     elif method == "shapley":
-        assert row["passes"] == len(t.seen) <= 99
+        assert row["passes"] == len(t.seen) <= 91
         assert row["scores"] == pytest.approx([-float(i) for i in range(1, 11)])
         assert row["scores_oracle_free"] == pytest.approx([float(i) for i in range(1, 11)])
     else:
         assert row["passes"] == 4 and len(t.seen) == 3  # one attention pass + three deletions
         assert rank_all(row["scores"]) == list(range(10))
         assert rank_all(row["scores_oracle_free"]) == [2, 1, 0, *range(3, 10)]
-        assert row["diagnostics"]["candidate_loo"] == {0: -1, 1: -2, 2: -3}
+        assert row["diagnostics"]["candidate_loo"] == [-1, -2, -3] + [None] * 7
+        assert row["diagnostics"]["attention_per_token"] == [1.0, 1.0, 1.0] + [0.0] * 7
 
 
 def test_baselines_need_no_models_and_random_ranking_is_repeatable():

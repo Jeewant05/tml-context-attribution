@@ -20,8 +20,14 @@ counts as one. This is the unit of the plan's 0/1/10/100/4 table. The full ten-p
 context is scored once per example while it is checked (attribute.Trace) and shared by the
 margin methods, because ranking never needs it: every LOO score subtracts the same full
 margin. So LOO reports 10, the shortlist 1 + 3 = 4, and Shapley the distinct subsets its ten
-orderings visit, not counting the full context (at most 99, about 80 in practice).
+orderings visit, not counting the full context: at most 91 (the empty set plus 9 prefix sizes in
+each of 10 orderings), about 81 in practice. Replay and the shared full-context pass are left
+out of every method's passes and gpu_seconds; the report should say so.
 Physical batched model calls are in diagnostics["forward_calls"]; they depend on --batch-size.
+
+Attention scores are the attention mass a passage receives, summed over its tokens. A planted
+passage is longer than its clean version by the appended note, so diagnostics also hold the
+per-token mean ("attention_per_token") for checking that length does not drive the result.
 """
 import hashlib
 import json
@@ -123,6 +129,8 @@ def score_method(method, trace, encoder=None, seed=42, permutations=10):
         details.update(permutation_seed=str(sample_seed), permutations=permutations)
     else:
         attention = scorer.attention(trace.rendered.prompt_ids, trace.attacked, trace.rendered.spans)
+        details["attention_per_token"] = [mass / (end - start) for mass, (start, end)
+                                          in zip(attention, trace.rendered.spans, strict=True)]
         if method == "attention":
             scores = attention
         else:
@@ -130,8 +138,10 @@ def score_method(method, trace, encoder=None, seed=42, permutations=10):
             raw_order, _, measured_raw = shortlist_ranking(attention, attacked_only)
             scores = _rank_scores(order)
             oracle_free = _rank_scores(raw_order)
+            # Ten slots, null where LOO was not measured (JSON would turn int keys into strings).
             details.update(shortlist_idx=chosen, attention_scores=attention,
-                           candidate_loo=measured, candidate_loo_oracle_free=measured_raw)
+                           candidate_loo=[measured.get(i) for i in range(n)],
+                           candidate_loo_oracle_free=[measured_raw.get(i) for i in range(n)])
     _sync(device)
     elapsed = time.perf_counter() - start
 

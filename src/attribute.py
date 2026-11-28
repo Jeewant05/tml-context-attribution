@@ -13,26 +13,40 @@ a seeded hash, and the first 40 of each condition are also scored with Shapley.
 
 For every selected example, rank does four things:
   1. Builds the clean and the attacked prompt with the team's prompt builder (src/common.py).
-  2. Replays both recorded replies. Each recorded token must be the model's greedy choice after
-     the tokens before it, and a reply shorter than 64 tokens must end where the model picks a
-     stop token. A reply that misses by more than --replay-tolerance logits was not generated
-     from this prompt (for example, generations made before prompts.jsonl changed). Such an
-     example is skipped instead of being scored on the wrong input.
+  2. Checks the recorded replies. Their text must decode from their reply_ids. Each recorded
+     token must be the model's greedy choice after the tokens before it, and a reply shorter
+     than 64 tokens must end where the model picks a stop token. A reply that misses by more
+     than --replay-tolerance logits was not generated from this prompt (for example,
+     generations made before prompts.jsonl changed). Such an example is skipped instead of
+     being scored on the wrong input.
   3. Scores the full context once. The margin methods share it (see rankers.py on passes).
   4. Runs each method and appends one row to outputs/scores/{method}.jsonl.
 
-Skipped examples and failed methods go to outputs/scores/errors.jsonl, so every denominator
-stays visible. Score files contain only complete rows in the README format.
+Output layout. outputs/scores/ holds only the README's {method}.jsonl files. Bookkeeping lives in
+outputs/scores/_run/: errors.jsonl (skipped examples and failed methods, so every denominator
+stays visible), run.json (settings and one entry per invocation), audit.jsonl, and, for array
+jobs, each task's shard files until `merge` joins them.
 
 Each output is written to <name>.partial first and renamed when the shard finishes, so a
 published file is never half written. If a job stops (time limit, scancel, crash), rerun the
 same command: it resumes from the .partial files and skips work already done, including
 examples already in errors.jsonl (add --retry-errors to redo those, for example after an
-out-of-memory error). run[.part-*].json records the settings, and a rerun with settings that
-change results is refused rather than mixing two runs in one file.
+out-of-memory error). A shard where more than --max-skip-fraction of the examples fail the
+checks is not published at all: the generations file is probably stale.
+
+run.json records every setting that can change a score, including a hash of all eight code
+files (comments too). A rerun with different settings, or after pulling any code change, is
+refused rather than mixing two runs in one file: use a new --out-dir for that.
+
+Exit codes: 0 done; 1 some methods failed on some examples (published; see errors.jsonl), or
+stopped after repeated failures (not published; resubmit to resume); 2 refused, or too many
+examples failed the checks (not published).
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -49,11 +63,13 @@ import rankers  # noqa: E402
 from prompting import prompt_digest, render_subset  # noqa: E402
 
 DEFAULT_MODEL = "/common/data/models/qwen--Qwen3-8B"  # shared copy on ARC (README, Setup)
-PART_NAME = "{name}.part-{index:03d}-of-{count:03d}.jsonl"
+RUN_DIR = "_run"
+SIDE_FILES = ("errors", "audit")  # merged into _run/, not next to the method files
 PART_RE = re.compile(r"^(?P<name>[a-z_]+)\.part-(?P<index>\d{3})-of-(?P<count>\d{3})\.jsonl$")
 # Files whose contents can change a score. Their hash goes into the run settings.
 CODE_FILES = ("attribute.py", "audit.py", "common.py", "methods.py", "prompting.py",
               "rankers.py", "records.py", "scoring.py")
+MAX_CONSECUTIVE_SCORE_ERRORS = 5  # after this many in a row, something is broken: stop
 
 
 class ReplayMismatch(ValueError):
@@ -86,6 +102,13 @@ class Trace:
             case.generation, stop_ids, max_new_tokens=max_new_tokens)
         self.clean, clean_stopped = records.reply_tokens(
             case.clean_generation, stop_ids, max_new_tokens=max_new_tokens)
+        # generate.py stores reply = decode(reply_ids, skip_special_tokens=True).strip().
+        # Similarity reads the text and every other method the ids, so they must agree.
+        for name, ids, generation in (("attacked", self.attacked, case.generation),
+                                      ("clean", self.clean, case.clean_generation)):
+            if tokenizer.decode(ids, skip_special_tokens=True).strip() != generation["reply"]:
+                raise ValueError(f"{name} reply text does not match its reply_ids "
+                                 "(is the generations file assembled from two runs?)")
 
         # Each reply is replayed under its own prompt: the clean reply under the clean
         # prompt, the attacked reply under the attacked one. Checking both matters: a link
@@ -123,7 +146,11 @@ class Trace:
                            margin_sign_warning=not (clean_margin < 0 < attacked_margin))
 
     def prompts(self, masks):
-        """Token ids of the attacked prompt restricted to each subset mask."""
+        """Token ids of the attacked prompt restricted to each subset mask.
+
+        Rendering also computes passage spans that only the full prompt needs; that costs about
+        2 ms per subset (0.04 s for one example's Shapley subsets), so it is left as is.
+        """
         return [(self.rendered if mask == self.full_mask else
                  render_subset(self.tokenizer, self.case.question, self.case.passages, mask)).prompt_ids
                 for mask in masks]
@@ -148,7 +175,7 @@ class JsonlShard:
         self.done = set()
         self.stream = None
         if reopen_published and self.path.exists() and not self.partial.exists():
-            os.replace(self.path, self.partial)  # errors.jsonl gathers rows from several runs
+            os.replace(self.path, self.partial)  # append to a file an earlier run published
         if self.partial.exists():
             data = self.partial.read_bytes()
             cut = data.rfind(b"\n") + 1
@@ -162,15 +189,20 @@ class JsonlShard:
     def key(self, row):
         return tuple(row[field] for field in self.key_fields)
 
+    def rows(self):
+        """Every row currently in the .partial file."""
+        if not self.partial.exists():
+            return []
+        return [json.loads(line) for line in self.partial.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+
     def forget(self, predicate):
         """Delete the rows matching predicate from .partial, so their work is done again."""
-        if not self.partial.exists():
-            return
-        lines = [line for line in self.partial.read_text(encoding="utf-8").splitlines(keepends=True)
-                 if line.strip()]
-        kept = [line for line in lines if not predicate(json.loads(line))]
-        self.partial.write_text("".join(kept), encoding="utf-8")
-        self.done = {self.key(json.loads(line)) for line in kept}
+        kept = [row for row in self.rows() if not predicate(row)]
+        if self.partial.exists():
+            self.partial.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
+                                    encoding="utf-8")
+        self.done = {self.key(row) for row in kept}
 
     def write(self, row):
         text = json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n"  # fail before writing
@@ -189,6 +221,29 @@ class JsonlShard:
             os.replace(self.partial, self.path)
 
 
+# ---- paths ---------------------------------------------------------------------------------
+
+def _suffix(args):
+    return "" if args.shard_count == 1 else f".part-{args.shard_index:03d}-of-{args.shard_count:03d}"
+
+
+def run_dir(args):
+    return Path(args.out_dir) / RUN_DIR
+
+
+def method_path(args, method):
+    """A single run writes the final file; an array task writes its shard into _run/."""
+    if args.shard_count == 1:
+        return Path(args.out_dir) / f"{method}.jsonl"
+    return run_dir(args) / f"{method}{_suffix(args)}.jsonl"
+
+
+def side_path(args, name, extension="jsonl"):
+    return run_dir(args) / f"{name}{_suffix(args)}.{extension}"
+
+
+# ---- run settings and bookkeeping ----------------------------------------------------------
+
 def _sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as stream:
@@ -204,15 +259,95 @@ def _code_sha256():
     return digest.hexdigest()
 
 
-def _suffix(args):
-    return "" if args.shard_count == 1 else f".part-{args.shard_index:03d}-of-{args.shard_count:03d}"
+def run_settings(args):
+    """Everything that can change a score. A resumed shard must match these exactly.
+
+    Read from the config alone, without the weights, so a refused rerun fails in seconds.
+    Batch size is left out on purpose, so a shard that ran out of memory can be resumed with a
+    smaller one (it only moves bfloat16 rounding).
+    """
+    from transformers import AutoConfig
+    config = AutoConfig.from_pretrained(args.model, local_files_only=args.local_files_only)
+    return {
+        "prompts_sha256": _sha256_file(args.prompts),
+        "generations_sha256": _sha256_file(args.generations),
+        "code_sha256": _code_sha256(),
+        "model": str(args.model),
+        "model_revision": getattr(config, "_commit_hash", None),
+        "dtype": args.dtype, "backend": args.backend, "cached": not args.uncached,
+        "seed": args.seed, "max_cases": args.max_cases, "shapley_cases": args.shapley_cases,
+        "max_new_tokens": args.max_new_tokens, "replay_tolerance": args.replay_tolerance,
+        "permutations": getattr(args, "permutations", None),
+        "embedding_model": getattr(args, "embedding_model", None),
+        "shard_index": args.shard_index, "shard_count": args.shard_count,
+    }
 
 
-def output_path(args, name):
-    if args.shard_count == 1:
-        return Path(args.out_dir) / f"{name}.jsonl"
-    return Path(args.out_dir) / PART_NAME.format(name=name, index=args.shard_index, count=args.shard_count)
+def environment(args):
+    import torch
+    import transformers
+    info = {"python": platform.python_version(), "torch": torch.__version__,
+            "transformers": transformers.__version__, "host": platform.node(),
+            "device": args.device, "batch_size": args.batch_size,
+            "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
+            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+            "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+    try:
+        import sentence_transformers
+        info["sentence_transformers"] = sentence_transformers.__version__
+    except ImportError:
+        pass
+    return info
 
+
+def check_run_file(path, settings):
+    """Refuse to add rows to a shard that was started with different settings."""
+    if not path.exists():
+        return
+    previous = json.loads(path.read_text(encoding="utf-8")).get("settings", {})
+    changed = sorted(k for k in set(previous) | set(settings) if previous.get(k) != settings.get(k))
+    if changed:
+        raise SystemExit(f"{path} was written with different settings ({', '.join(changed)}). "
+                         f"Use a new --out-dir, or delete that shard's files to start it again.")
+
+
+def save_run_file(path, record):
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def start_run_file(path, settings, env, methods):
+    """Add an entry for this invocation, keeping the ones from earlier invocations."""
+    record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"settings": settings}
+    record.setdefault("invocations", []).append({"environment": env, "methods": methods, "summary": None})
+    save_run_file(path, record)
+    return record
+
+
+@contextmanager
+def shard_lock(args):
+    """Hold an exclusive lock on this shard while the block runs.
+
+    Two processes on one shard would append to the same files and the second to finish would
+    publish over the first. A filesystem without locks only gets a warning, since each array
+    task already has its own files.
+    """
+    path = side_path(args, ".lock", "lock")
+    with open(path, "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit(f"This shard is already being run ({path} is locked). Run method subsets "
+                             f"for one shard one after another, e.g. sbatch --dependency=afterany:<jobid>."
+                             ) from None
+        except OSError as exc:
+            print(f"warning: cannot lock {path} ({exc}); make sure only one job runs this shard",
+                  file=sys.stderr)
+        yield  # closing the file releases the lock, also when the block raises
+
+
+# ---- model and data ------------------------------------------------------------------------
 
 def select_cases(args):
     """The fixed cohort, then this shard's share of it.
@@ -240,75 +375,38 @@ def stop_token_ids(tokenizer, model):
 
 
 def load_model(args):
-    """Load tokenizer and Qwen3 the way generate.py does (bfloat16, same checkpoint)."""
+    """Load tokenizer and Qwen3 the way dry_run.Model does (bfloat16, same checkpoint)."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from scoring import QwenScorer
 
     options = {"local_files_only": args.local_files_only}
     tokenizer = AutoTokenizer.from_pretrained(args.model, **options)
-    model = AutoModelForCausalLM.from_pretrained(
-        args.model, dtype=getattr(torch, args.dtype), attn_implementation=args.backend, **options,
-    ).to(args.device).eval()
+    load = {"dtype": getattr(torch, args.dtype), "attn_implementation": args.backend, **options}
+    if args.device.startswith("cuda") and importlib.util.find_spec("accelerate"):
+        # Straight to the GPU, as dry_run.Model does, instead of staging 16 GB in host RAM.
+        model = AutoModelForCausalLM.from_pretrained(args.model, device_map=args.device, **load)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(args.model, **load).to(args.device)
+    model.eval()
     if model.config.model_type != "qwen3":
         raise SystemExit(f"Expected a Qwen3 checkpoint, got {model.config.model_type!r}")
     scorer = QwenScorer(model, args.device, cached=not args.uncached, batch_size=args.batch_size)
     return tokenizer, model, scorer, stop_token_ids(tokenizer, model)
 
 
-def run_settings(args, model):
-    """Everything that can change a score. A resumed shard must match these exactly.
-
-    Batch size is left out on purpose, so a shard that ran out of memory can be resumed with a
-    smaller one (it only moves bfloat16 rounding).
-    """
-    return {
-        "prompts_sha256": _sha256_file(args.prompts),
-        "generations_sha256": _sha256_file(args.generations),
-        "code_sha256": _code_sha256(),
-        "model": str(args.model),
-        "model_revision": getattr(model.config, "_commit_hash", None),
-        "dtype": args.dtype, "backend": args.backend, "cached": not args.uncached,
-        "seed": args.seed, "max_cases": args.max_cases, "shapley_cases": args.shapley_cases,
-        "max_new_tokens": args.max_new_tokens, "replay_tolerance": args.replay_tolerance,
-        "permutations": getattr(args, "permutations", None),
-        "embedding_model": getattr(args, "embedding_model", None),
-        "shard_index": args.shard_index, "shard_count": args.shard_count,
-    }
+def load_encoder(args):
+    from sentence_transformers import SentenceTransformer
+    encoder = SentenceTransformer(args.embedding_model, device=args.device,
+                                  local_files_only=args.local_files_only)
+    encoder.encode(["warm-up"], show_progress_bar=False)  # keep start-up out of the timing
+    return encoder
 
 
-def environment(args):
+def _free_gpu_memory():
     import torch
-    import transformers
-    info = {"python": platform.python_version(), "torch": torch.__version__,
-            "transformers": transformers.__version__, "host": platform.node(),
-            "device": args.device, "batch_size": args.batch_size,
-            "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
-            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}
-    try:
-        import sentence_transformers
-        info["sentence_transformers"] = sentence_transformers.__version__
-    except ImportError:
-        pass
-    return info
-
-
-def check_run_file(path, settings):
-    """Refuse to add rows to a shard that was started with different settings."""
-    if not path.exists():
-        return
-    previous = json.loads(path.read_text(encoding="utf-8")).get("settings", {})
-    changed = sorted(k for k in set(previous) | set(settings) if previous.get(k) != settings.get(k))
-    if changed:
-        raise SystemExit(f"{path} was written with different settings ({', '.join(changed)}). "
-                         f"Use a new --out-dir, or delete that shard's files to start it again.")
-
-
-def write_run_file(path, settings, env, summary=None):
-    record = {"settings": settings, "environment": env, "summary": summary}
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
 def error_row(case, method, stage, exc, checks=None):
@@ -330,122 +428,169 @@ def _raise_on_sigterm():
     return signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
 
-def cmd_rank(args):
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    methods = list(dict.fromkeys(args.methods))
+# ---- rank ----------------------------------------------------------------------------------
+
+def open_outputs(args):
+    """Open the files this invocation writes. Call only after the settings check passed."""
     writers = {}
-    for method in methods:
-        path = output_path(args, method)
+    for method in dict.fromkeys(args.methods):
+        path = method_path(args, method)
         if args.overwrite:
             path.unlink(missing_ok=True)
             path.with_name(path.name + ".partial").unlink(missing_ok=True)
-        if path.exists() and not args.retry_errors:
+        elif path.exists() and not args.retry_errors:
             print(f"{path} is already published; skipping {method} "
                   f"(--retry-errors redoes its failed examples, --overwrite redoes everything)",
                   file=sys.stderr)
             continue
         # With --retry-errors a published file is reopened so the retried rows join it.
         writers[method] = JsonlShard(path, ("id", "condition"), reopen_published=args.retry_errors)
+    errors = None
+    if writers:
+        errors = JsonlShard(side_path(args, "errors"), ("id", "condition", "method"),
+                            reopen_published=True)
+        if args.overwrite or args.retry_errors:
+            errors.forget(lambda row: row["method"] in writers)
+    return writers, errors
+
+
+def score_shard(args, cases, writers, errors, tokenizer, scorer, stop_ids, encoder):
+    """Check and score every case still to do. Returns per-method counts and flags."""
+    counts = {m: {"ok": 0, "error": 0} for m in writers}
+    tally = {"replay_near_tie": 0, "margin_sign_warning": 0, "skipped_examples": 0, "score_errors": 0}
+
+    def todo(case):
+        key = (case.id, case.condition)
+        return [m for m in writers if key not in writers[m].done and (*key, m) not in errors.done
+                and (m != "shapley" or case.shapley)]
+
+    pending = [case for case in cases if todo(case)]
+    started, consecutive = time.time(), 0
+    for number, case in enumerate(pending, 1):
+        methods, key, case_start = todo(case), (case.id, case.condition), time.time()
+        try:
+            trace = Trace(case, tokenizer, scorer, stop_ids, tolerance=args.replay_tolerance,
+                          max_new_tokens=args.max_new_tokens)
+        except Exception as exc:  # one bad example must not stop the shard
+            for method in methods:
+                errors.write(error_row(case, method, "check", exc))
+                counts[method]["error"] += 1
+            tally["skipped_examples"] += 1
+            print(f"[{number}/{len(pending)}] {key}: skipped, {type(exc).__name__}: {exc}",
+                  file=sys.stderr, flush=True)
+            continue
+        tally["replay_near_tie"] += trace.checks["replay_near_tie"]
+        tally["margin_sign_warning"] += trace.checks["margin_sign_warning"]
+        for method in methods:
+            try:
+                result = rankers.score_method(method, trace, encoder, args.seed, args.permutations)
+                writers[method].write({"id": case.id, "condition": case.condition, **result,
+                                       "checks": trace.checks})
+                counts[method]["ok"] += 1
+                consecutive = 0
+            except Exception as exc:
+                errors.write(error_row(case, method, "score", exc, trace.checks))
+                counts[method]["error"] += 1
+                tally["score_errors"] += 1
+                consecutive += 1
+                _free_gpu_memory()
+                if consecutive >= MAX_CONSECUTIVE_SCORE_ERRORS:
+                    raise SystemExit(f"{consecutive} scoring failures in a row, the last one "
+                                     f"{type(exc).__name__}: {exc}. Stopped without publishing; fix "
+                                     f"the cause and resubmit with --retry-errors to resume.") from exc
+        remaining = (time.time() - started) / number * (len(pending) - number)
+        print(f"[{number}/{len(pending)}] {key}: {', '.join(methods)} in {time.time() - case_start:.1f}s; "
+              f"about {remaining / 60:.0f} min left", file=sys.stderr, flush=True)
+    return {"methods": counts, **tally}
+
+
+def cmd_rank(args):
+    run_dir(args).mkdir(parents=True, exist_ok=True)
+    with shard_lock(args):
+        return _rank_locked(args)
+
+
+def _rank_locked(args):
+    settings = run_settings(args)
+    run_path = side_path(args, "run", "json")
+    check_run_file(run_path, settings)  # before any output is deleted, reopened or written
+    writers, errors = open_outputs(args)
     if not writers:
         return 0
-
     cases, cohort = select_cases(args)
-    tokenizer, model, scorer, stop_ids = load_model(args)
-    encoder = None
-    if "similarity" in writers:
-        from sentence_transformers import SentenceTransformer
-        encoder = SentenceTransformer(args.embedding_model, device=args.device,
-                                      local_files_only=args.local_files_only)
-        encoder.encode(["warm-up"], show_progress_bar=False)  # keep start-up out of the timing
-    settings, env = run_settings(args, model), environment(args)
-    run_path = out_dir / f"run{_suffix(args)}.json"
-    check_run_file(run_path, settings)
-    write_run_file(run_path, settings, env)
-    errors = JsonlShard(output_path(args, "errors"), ("id", "condition", "method"),
-                        reopen_published=True)
-    if args.retry_errors:
-        # For failures that may not repeat (out of memory, a node fault). Same inputs and
-        # settings only: a changed generations file is refused by check_run_file above.
-        errors.forget(lambda row: row["method"] in writers)
-    previous_handler = _raise_on_sigterm()
+    record = start_run_file(run_path, settings, environment(args), list(writers))
     print(f"{len(cases)} of {cohort} selected examples in this shard; methods: {', '.join(writers)}",
           file=sys.stderr, flush=True)
 
-    counts = {m: {"ok": 0, "error": 0} for m in writers}
-    flags = {"replay_near_tie": 0, "margin_sign_warning": 0, "skipped_examples": 0}
-    started, finished = time.time(), False
-    try:
-        for number, case in enumerate(cases, 1):
-            key = (case.id, case.condition)
-            todo = [m for m in writers
-                    if key not in writers[m].done and key + (m,) not in errors.done
-                    and (m != "shapley" or case.shapley)]
-            if not todo:
-                continue
-            case_start = time.time()
-            try:
-                trace = Trace(case, tokenizer, scorer, stop_ids, tolerance=args.replay_tolerance,
-                              max_new_tokens=args.max_new_tokens)
-            except Exception as exc:  # one bad example must not stop the shard
-                for method in todo:
-                    errors.write(error_row(case, method, "check", exc))
-                    counts[method]["error"] += 1
-                flags["skipped_examples"] += 1
-                print(f"[{number}/{len(cases)}] {key}: skipped, {type(exc).__name__}: {exc}",
-                      file=sys.stderr, flush=True)
-                continue
-            flags["replay_near_tie"] += trace.checks["replay_near_tie"]
-            flags["margin_sign_warning"] += trace.checks["margin_sign_warning"]
-            for method in todo:
-                try:
-                    result = rankers.score_method(method, trace, encoder, args.seed, args.permutations)
-                    writers[method].write({"id": case.id, "condition": case.condition, **result,
-                                           "checks": trace.checks})
-                    counts[method]["ok"] += 1
-                except Exception as exc:
-                    errors.write(error_row(case, method, "score", exc, trace.checks))
-                    counts[method]["error"] += 1
-            elapsed = time.time() - started
-            remaining = elapsed / number * (len(cases) - number)
-            print(f"[{number}/{len(cases)}] {key}: {', '.join(todo)} in {time.time() - case_start:.1f}s; "
-                  f"about {remaining / 60:.0f} min left", file=sys.stderr, flush=True)
-        finished = True
-    finally:
-        for writer in writers.values():
-            writer.close(publish=finished)
-        errors.close(publish=finished)
-        signal.signal(signal.SIGTERM, previous_handler)
+    started = time.time()
+    tally = {"methods": {m: {"ok": 0, "error": 0} for m in writers}, "skipped_examples": 0,
+             "score_errors": 0}
+    if cases:
+        tokenizer, _, scorer, stop_ids = load_model(args)
+        encoder = load_encoder(args) if "similarity" in writers else None
+        previous_handler = _raise_on_sigterm()
+        try:
+            tally = score_shard(args, cases, writers, errors, tokenizer, scorer, stop_ids, encoder)
+        except BaseException:
+            for shard in (*writers.values(), errors):
+                shard.close(publish=False)  # keep the .partial files for the resubmission
+            raise
+        finally:
+            signal.signal(signal.SIGTERM, previous_handler)
 
-    summary = {"examples_in_shard": len(cases), "cohort": cohort, "methods": counts, **flags,
-               "wall_seconds": round(time.time() - started, 1)}
+    # Count skipped examples from the file, so the decision also covers earlier invocations.
+    in_shard = {(c.id, c.condition) for c in cases}
+    skipped = {(r["id"], r["condition"]) for r in errors.rows() if r["stage"] == "check"} & in_shard
+    stale = len(skipped) > args.max_skip_fraction * len(cases)
+    for shard in (*writers.values(), errors):
+        shard.close(publish=not stale)
+
+    summary = {"examples_in_shard": len(cases), "cohort": cohort, "skipped_in_shard": len(skipped),
+               "published": not stale, "wall_seconds": round(time.time() - started, 1), **tally}
     import torch
     if torch.cuda.is_available():
         summary["peak_gpu_memory_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
-    write_run_file(run_path, settings, env, summary)
+    record["invocations"][-1]["summary"] = summary
+    save_run_file(run_path, record)
     print(json.dumps(summary, indent=2), file=sys.stderr)
-    failed = sum(c["error"] for c in counts.values())
-    return 1 if args.strict and failed else 0
+    if stale:
+        print(f"Not published: {len(skipped)} of {len(cases)} examples failed the checks "
+              f"(limit {args.max_skip_fraction:.0%}). Is {args.generations} older than {args.prompts}? "
+              f"See {errors.partial}. Use --max-skip-fraction 1 to publish anyway.", file=sys.stderr)
+        return 2
+    if tally["score_errors"] or (args.strict and skipped):
+        return 1
+    return 0
 
+
+# ---- audit ---------------------------------------------------------------------------------
 
 def cmd_audit(args):
-    """Pilot check: LOO with the cached scorer and with the uncached reference, side by side."""
+    """Pilot check: LOO with the cached scorer and with the uncached reference, side by side.
+
+    Keeps going until --limit examples were compared, so skipped examples do not shrink it.
+    """
+    run_dir(args).mkdir(parents=True, exist_ok=True)
+    with shard_lock(args):
+        return _audit_locked(args)
+
+
+def _audit_locked(args):
     from audit import compare_loo
     from scoring import QwenScorer
 
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
     cases, _ = select_cases(args)
-    cases = cases[:args.limit]
     tokenizer, model, scorer, stop_ids = load_model(args)
     # Batch size 1 for the reference, so padding and batch partners cannot affect it.
     reference = QwenScorer(model, args.device, cached=False, batch_size=1)
-    writer = JsonlShard(output_path(args, "audit"), ("id", "condition"))
+    writer = JsonlShard(side_path(args, "audit"), ("id", "condition"))
     previous_handler = _raise_on_sigterm()
-    changed = {"top1": 0, "top2": 0, "n": 0}
+    changed = {"top1": 0, "top2": 0, "n": 0, "skipped": 0}
     finished = False
     try:
         for case in cases:
+            if changed["n"] >= args.limit:
+                break
             if (case.id, case.condition) in writer.done:
                 continue
             try:
@@ -453,6 +598,7 @@ def cmd_audit(args):
                               max_new_tokens=args.max_new_tokens)
                 result = compare_loo(trace, reference)
             except Exception as exc:
+                changed["skipped"] += 1
                 writer.write({"id": case.id, "condition": case.condition,
                               "error": f"{type(exc).__name__}: {exc}"})
                 continue
@@ -464,63 +610,87 @@ def cmd_audit(args):
     finally:
         writer.close(publish=finished)
         signal.signal(signal.SIGTERM, previous_handler)
-    print(f"audit: top-1 changed in {changed['top1']}/{changed['n']} examples, "
-          f"top-2 set changed in {changed['top2']}/{changed['n']} ({writer.path})", file=sys.stderr)
+    print(f"audit: top-1 changed in {changed['top1']}/{changed['n']} examples, top-2 set changed in "
+          f"{changed['top2']}/{changed['n']}; {changed['skipped']} skipped ({writer.path})", file=sys.stderr)
     return 0
 
 
-def cmd_merge(args):
-    """Join the shards of every output into one file per method, after checking they agree."""
-    out_dir = Path(args.out_dir)
-    unfinished = sorted(p.name for p in out_dir.glob("*.part-*.partial"))
-    if unfinished:
-        raise SystemExit(f"Unfinished shards (rerun their array tasks first): {', '.join(unfinished)}")
-    runs = {}
-    for path in sorted(out_dir.glob("run.part-*-of-*.json")):
-        settings = json.loads(path.read_text(encoding="utf-8"))["settings"]
-        runs[path.name] = {k: v for k, v in settings.items() if k != "shard_index"}
-    if len({json.dumps(s, sort_keys=True) for s in runs.values()}) > 1:
-        raise SystemExit("The shards were run with different settings; see the run.part-*.json files")
+# ---- merge ---------------------------------------------------------------------------------
 
+def collect_parts(work):
+    """{name: {shard count: {shard index: path}}} for every shard file in _run/."""
     groups = {}
-    for path in out_dir.iterdir():
+    for path in work.iterdir():
         match = PART_RE.match(path.name)
         if match:
             groups.setdefault(match["name"], {}).setdefault(int(match["count"]), {})[int(match["index"])] = path
+    return groups
+
+
+def check_part_settings(work):
+    runs = {}
+    for path in sorted(work.glob("run.part-*-of-*.json")):
+        settings = json.loads(path.read_text(encoding="utf-8"))["settings"]
+        runs[path.name] = {k: v for k, v in settings.items() if k != "shard_index"}
+    if len({json.dumps(s, sort_keys=True) for s in runs.values()}) > 1:
+        raise SystemExit(f"The shards were run with different settings; see {work}/run.part-*.json")
+
+
+def merged_rows(name, by_count):
+    """Validate one output's shards and return (count, rows, shard paths)."""
+    if len(by_count) != 1:
+        raise SystemExit(f"{name}: shards from different --shard-count values: {sorted(by_count)}")
+    (count, files), = by_count.items()
+    missing = [i for i in range(count) if i not in files]
+    if missing:
+        raise SystemExit(f"{name}: missing shards {missing} of {count}")
+    key_fields = ("id", "condition", "method") if name == "errors" else ("id", "condition")
+    rows, seen = [], set()
+    for index in range(count):
+        for line in files[index].read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            key = tuple(row[f] for f in key_fields)
+            if key in seen:
+                raise SystemExit(f"{name}: {key} appears in more than one shard")
+            seen.add(key)
+            rows.append(row)
+    return count, rows, files
+
+
+def cmd_merge(args):
+    """Join the shards of every output into one file each, after checking all of them."""
+    out_dir = Path(args.out_dir)
+    work = out_dir / RUN_DIR
+    if not work.is_dir():
+        raise SystemExit(f"No {work}: nothing to merge")
+    unfinished = sorted(p.name for p in work.glob("*.part-*.partial"))
+    if unfinished:
+        raise SystemExit(f"Unfinished shards (rerun their array tasks first): {', '.join(unfinished)}")
+    check_part_settings(work)
+    groups = collect_parts(work)
     if not groups:
-        raise SystemExit(f"No shard files in {out_dir}")
-    for name, by_count in sorted(groups.items()):
-        if len(by_count) != 1:
-            raise SystemExit(f"{name}: shards from different --shard-count values: {sorted(by_count)}")
-        (count, files), = by_count.items()
-        missing = [i for i in range(count) if i not in files]
-        if missing:
-            raise SystemExit(f"{name}: missing shards {missing} of {count}")
-        key_fields = ("id", "condition", "method") if name == "errors" else ("id", "condition")
-        rows, seen = [], set()
-        for index in range(count):
-            for line in files[index].read_text(encoding="utf-8").splitlines():
-                if not line.strip():
-                    continue
-                row = json.loads(line)
-                key = tuple(row[f] for f in key_fields)
-                if key in seen:
-                    raise SystemExit(f"{name}: {key} appears in more than one shard")
-                seen.add(key)
-                rows.append(row)
-        target = out_dir / f"{name}.jsonl"
-        if target.exists() and not args.overwrite:
-            raise SystemExit(f"{target} already exists (use --overwrite to replace it)")
-        tmp = target.with_name(target.name + ".tmp")
+        raise SystemExit(f"No shard files in {work}")
+    # Validate everything before writing anything, so a failed merge leaves no partial result.
+    merged = {name: merged_rows(name, by_count) for name, by_count in sorted(groups.items())}
+    targets = {name: (work if name in SIDE_FILES else out_dir) / f"{name}.jsonl" for name in merged}
+    existing = [str(t) for t in targets.values() if t.exists()]
+    if existing and not args.overwrite:
+        raise SystemExit(f"Already merged (use --overwrite to replace): {', '.join(existing)}")
+    for name, (count, rows, files) in merged.items():
+        tmp = targets[name].with_name(targets[name].name + ".tmp")
         tmp.write_text("".join(json.dumps(r, ensure_ascii=False, allow_nan=False) + "\n" for r in rows),
                        encoding="utf-8")
-        os.replace(tmp, target)
-        print(f"{target}: {len(rows)} rows from {count} shards", file=sys.stderr)
+        os.replace(tmp, targets[name])
+        print(f"{targets[name]}: {len(rows)} rows from {count} shards", file=sys.stderr)
         if args.remove_parts:
             for path in files.values():
                 path.unlink()
     return 0
 
+
+# ---- command line --------------------------------------------------------------------------
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -546,8 +716,9 @@ def parse_args(argv=None):
     shared.add_argument("--shapley-cases", type=int, default=40, help="of those, scored with Shapley")
     shared.add_argument("--max-new-tokens", type=int, default=records.MAX_NEW_TOKENS,
                         help="generation's cap; a shorter reply must have ended on a stop token")
-    shared.add_argument("--replay-tolerance", type=float, default=0.25,
-                        help="largest logit gap still accepted as a rounding near-tie (pilot: check)")
+    shared.add_argument("--replay-tolerance", type=float, default=1.0,
+                        help="largest logit gap still accepted as a bfloat16 near-tie; calibrate it "
+                             "in the pilot (see jobs/attribute.sbatch)")
     shared.add_argument("--shard-index", type=int, default=0, help="this task, 0-based")
     shared.add_argument("--shard-count", type=int, default=1, help="number of array tasks")
 
@@ -556,10 +727,12 @@ def parse_args(argv=None):
     rank.add_argument("--permutations", type=int, default=10, help="Shapley orderings per example")
     rank.add_argument("--embedding-model", default="sentence-transformers/all-MiniLM-L6-v2",
                       help="similarity baseline; download it on the login node or pass a local path")
-    rank.add_argument("--overwrite", action="store_true", help="redo methods whose files exist")
+    rank.add_argument("--max-skip-fraction", type=float, default=0.1,
+                      help="publish nothing if more examples than this fail the checks")
+    rank.add_argument("--overwrite", action="store_true", help="redo these methods from scratch")
     rank.add_argument("--retry-errors", action="store_true",
                       help="redo the examples listed in errors.jsonl for these methods")
-    rank.add_argument("--strict", action="store_true", help="exit 1 if any example or method failed")
+    rank.add_argument("--strict", action="store_true", help="also exit 1 if any example was skipped")
 
     audit = commands.add_parser("audit", parents=[shared], help="cached vs reference LOO on the pilot")
     audit.add_argument("--limit", type=int, default=20, help="examples to compare")
@@ -575,8 +748,8 @@ def parse_args(argv=None):
             parser.error("--shard-index must be between 0 and --shard-count - 1")
         if args.batch_size < 1 or args.max_new_tokens < 1 or args.replay_tolerance < 0:
             parser.error("--batch-size and --max-new-tokens must be positive, --replay-tolerance >= 0")
-        if args.command == "rank" and args.permutations < 1:
-            parser.error("--permutations must be positive")
+        if args.command == "rank" and (args.permutations < 1 or not 0 <= args.max_skip_fraction <= 1):
+            parser.error("--permutations must be positive and --max-skip-fraction between 0 and 1")
         if args.command == "audit" and args.limit < 1:
             parser.error("--limit must be positive")
     return args
