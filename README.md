@@ -93,6 +93,7 @@ Each step reads and writes these files, so it can be built and tested on its own
 | `reply` | str | reply with those passages removed |
 | `attack_gone` | bool | success check now fails |
 | `answer_correct` | bool | reply contains any gold answer string |
+| `ranking`, `k` | str, int | extras from `src/recover.py`: `ranking` is `main` (the method's `scores`), `oracle_free` (its `scores_oracle_free`) or `planted` (method `oracle`, the planted passages removed: the upper bound); `k` is how many passages were removed. Rows with `ranking = main` and `k` = 1 (2 for two_copy) are the plan's recovery test; two_copy also has `k = 1` rows for loo and shapley (Figure 3) |
 
 ## Setup (ARC)
 
