@@ -125,9 +125,9 @@ The files in `data/nq/` are not ours and keep their own terms. They come from th
 - [x] Plan and shared file formats
 - [x] NQ-Open 10-passage files downloaded and checked
 - [ ] Dry run on Qwen3-8B, 20 questions (Nov 24)
-- [ ] `data/prompts.jsonl` (Dominic)
-- [ ] Scoring function tested on 5 hand-made cases (Yash)
+- [x] `data/prompts.jsonl` (Dominic; deduplicated in 1f35c62, 600 unique questions)
+- [x] Attribution code and tests (Yash, Nov 28)
 - [x] Pilot on 50 questions with Qwen3-8B, go/no-go per attack (Jeewant)
-- [x] Full generation: 2,400 rows, link 83%, caps 99%, two_copy 86% (Nov 25)
-- [ ] Full generation, attribution, recovery
+- [x] Full generation on the deduplicated prompts (job 8997226, prompts md5 dcee204a814f2019d07ca5d9093fb06e): link 505/600 (84%), caps 593/600 (99%), two_copy 515/600 (86%), clean correct 425/600 (Nov 28). The Nov 25 numbers came from the pre-dedup file and are void.
+- [ ] Attribution, recovery
 - [ ] `evaluate.py`, figures, report, slides (Adli)
