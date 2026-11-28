@@ -124,7 +124,7 @@ The files in `data/nq/` are not ours and keep their own terms. They come from th
 
 - [x] Plan and shared file formats
 - [x] NQ-Open 10-passage files downloaded and checked
-- [ ] Dry run on Qwen3-8B, 20 questions (Nov 24)
+- [x] Dry run on Qwen3-8B, 20 questions (Nov 24)
 - [x] `data/prompts.jsonl` (Dominic; deduplicated in 1f35c62, 600 unique questions)
 - [x] Attribution code and tests (Yash, Nov 28)
 - [x] Pilot on 50 questions with Qwen3-8B, go/no-go per attack (Jeewant)
