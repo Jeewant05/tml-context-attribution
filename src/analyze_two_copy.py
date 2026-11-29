@@ -89,6 +89,11 @@ def recovery_outcomes(rows, scores, labels):
         key, method = row_key(row), row["method"]
         if method not in METHODS or key[1] != "two_copy":
             continue
+        # recover.py also writes rows ranked by scores_oracle_free (ranking "oracle_free") and an
+        # oracle (ranking "planted"); Figure 3 uses each method's main scores. Rows without the
+        # field come from the README format and count as main.
+        if row.get("ranking", "main") != "main":
+            continue
         removed = row["removed_idx"]
         if key not in labels or not valid_slots(removed) or len(removed) not in (1, 2):
             raise ValueError(f"Unknown prompt or invalid removed_idx for {method}: {key}")

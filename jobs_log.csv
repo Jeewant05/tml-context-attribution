@@ -14,3 +14,4 @@ JobID|JobName|Partition|AllocTRES|Elapsed|State|Purpose
 9102173_5|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:05:28|COMPLETED|attribution shard 5 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
 9102173_6|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:03:15|COMPLETED|attribution shard 6 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
 9102173_7|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:03:33|COMPLETED|attribution shard 7 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9106464|recover|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:08:31|COMPLETED|recovery: 3,220 rows, 1,453 distinct generations (src/recover.py on outputs/scores from 9102173)

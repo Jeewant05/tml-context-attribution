@@ -77,6 +77,21 @@ def test_recovery_compares_only_same_questions_all_four_ways():
     }
 
 
+def test_recover_py_extra_rankings_are_ignored():
+    # recover.py adds rows ranked by scores_oracle_free and an oracle; Figure 3 uses main only.
+    p, scores = shared_inputs()
+    main = [observed("a", "loo", [1], False), observed("a", "loo", [2, 1], True),
+            observed("a", "shapley", [3], True), observed("a", "shapley", [1, 3], False)]
+    for r in main:
+        r["ranking"] = "main"
+    extra = [{**observed("a", "loo", [3], True), "ranking": "oracle_free"},
+             {**observed("a", "loo", [1, 3], True), "ranking": "oracle_free"},
+             {**observed("a", "oracle", [1, 3], True), "ranking": "planted"}]
+    with_extra, without = summarize(p, scores, main + extra), summarize(p, scores, main)
+    assert with_extra["recovery"] == without["recovery"]
+    assert with_extra["recovery"]["loo"]["top1"]["mean"] == 0
+
+
 def test_missing_top_one_does_not_become_a_recovery_failure():
     p, scores = shared_inputs()
     s = summarize(p, scores, [observed("a", "loo", [1, 2], False)])
