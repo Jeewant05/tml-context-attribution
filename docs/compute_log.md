@@ -26,9 +26,22 @@ is one forward pass at about 1,500 tokens (measured Nov 24).
 **Code provenance.** Attribution (9102173) records `code_sha256` for its source files; recomputed at
 repo commit 6546c65 it matches all 8 shards (`af5e9c30…`), as do the prompts and generations sha256.
 Generation (8997226) and recovery (9106464) record no code hashes. Checked Nov 28 on the ARC login
-node: the md5s of the `~/tml` copies of `src/generate.py` (`6d6910f051cecf09e29c36e71d007a70`),
-`src/dry_run.py` (`65b3d84120d665673d9f25e4cb88a48a`), `src/common.py`
-(`ee343ffcf8545fe3032fd4633be16794`) and `src/recover.py` (`3df991fd90afb407f550e205fb64f2d7`) match
-repo commit 6546c65. This shows the ARC copies match now; file modification times were not checked, so
-an edit made and reverted between the jobs and this check would not show.
+node (all times ET, from `ls -l --full-time` and `sacct`):
 
+| File in `~/tml/src` | md5 (= repo 6546c65) | Last modified |
+| --- | --- | --- |
+| `generate.py` | `6d6910f051cecf09e29c36e71d007a70` | Nov 28 15:39:48 |
+| `dry_run.py` | `65b3d84120d665673d9f25e4cb88a48a` | Nov 28 15:39:48 |
+| `common.py` | `ee343ffcf8545fe3032fd4633be16794` | Nov 28 15:39:48 |
+| `recover.py` | `3df991fd90afb407f550e205fb64f2d7` | Nov 28 16:16:24 |
+
+- **Recovery 9106464 (Nov 28, start 21:40:40, end 21:49:11): verified.** All four files were last
+  modified before the job started and match the repo, so the job ran this code.
+- **Generation 8997226 (Nov 25, submit 14:39:46, start 16:30:38, end 16:45:01): code at job time not
+  verified.** The ARC files were rewritten on Nov 28, after the job. In the repo, `generate.py` and
+  `dry_run.py` are unchanged since ff3b8eb (Nov 25, 13:37), and `common.py` changed only in the caps
+  success check (cc84dd2), which `src/recheck_success.py` reapplied to the outputs. The replay check
+  (9101756) confirms the outputs behaviorally: under prompts built by the repo code, the attacked and
+  clean replies of 1,610 of the 1,613 successful attacks replay as the model's greedy output (the 3
+  failures are one question, g4_00284, outside the attribution sample). Clean replies of questions with
+  no successful attack were not replayed; they feed only the clean-accuracy count (425/600).
