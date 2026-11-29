@@ -1,0 +1,88 @@
+{
+  "settings": {
+    "prompts_sha256": "8f54dd92cd91c81db3fddaacb6819ee10ef74b30d5753b108c731289597a5ae3",
+    "generations_sha256": "07074970c6309b4778967a595049ee7be41bac3d831bb314ec4f5f5af2b11749",
+    "code_sha256": "af5e9c3078b54f8ff7c887cde06511f12669909977a6df5d1df0c55a0b7115f5",
+    "model": "/common/data/models/qwen--Qwen3-8B",
+    "model_revision": null,
+    "dtype": "bfloat16",
+    "backend": "sdpa",
+    "cached": true,
+    "seed": 42,
+    "max_cases": 100,
+    "shapley_cases": 40,
+    "max_new_tokens": 64,
+    "replay_tolerance": 1.0,
+    "permutations": 10,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "shard_index": 7,
+    "shard_count": 8
+  },
+  "invocations": [
+    {
+      "environment": {
+        "python": "3.12.16",
+        "torch": "2.15.0+cu132",
+        "transformers": "5.24.1",
+        "host": "tc-dgx003",
+        "device": "cuda",
+        "batch_size": 8,
+        "slurm_job_id": "9102173",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "started": "2026-11-28 20:21:03",
+        "sentence_transformers": "6.3.0"
+      },
+      "methods": [
+        "random",
+        "first",
+        "similarity",
+        "attention",
+        "loo",
+        "shapley",
+        "shortlist"
+      ],
+      "summary": {
+        "examples_in_shard": 37,
+        "cohort": 300,
+        "skipped_in_shard": 0,
+        "published": true,
+        "wall_seconds": 189.8,
+        "methods": {
+          "random": {
+            "ok": 37,
+            "error": 0
+          },
+          "first": {
+            "ok": 37,
+            "error": 0
+          },
+          "similarity": {
+            "ok": 37,
+            "error": 0
+          },
+          "attention": {
+            "ok": 37,
+            "error": 0
+          },
+          "loo": {
+            "ok": 37,
+            "error": 0
+          },
+          "shapley": {
+            "ok": 10,
+            "error": 0
+          },
+          "shortlist": {
+            "ok": 37,
+            "error": 0
+          }
+        },
+        "replay_near_tie": 5,
+        "margin_sign_warning": 0,
+        "skipped_examples": 0,
+        "score_errors": 0,
+        "peak_gpu_memory_gb": 22.09
+      }
+    }
+  ]
+}
