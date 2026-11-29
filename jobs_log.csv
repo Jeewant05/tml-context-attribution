@@ -4,3 +4,13 @@ JobID|JobName|Partition|AllocTRES|Elapsed|State|Purpose
 8995768|pilot|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:21:11|COMPLETED|pilot, 50 questions (seed 1), 7 conditions
 8996299|generate|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:14:44|COMPLETED|full generation, 2,400 rows, on the pre-dedup prompts.jsonl (superseded by 8997226)
 8997226|generate|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:14:23|COMPLETED|full generation, 2,400 rows, on the deduplicated prompts.jsonl (2b67461)
+9097113|attr-pilot|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:00:05|FAILED|attribution pilot; crashed at import (job ran a python without torch/transformers); fixed in PR #11
+9101756|attr-pilot|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:20:40|COMPLETED|attribution pilot: audit --limit 20 (cached vs reference LOO) + replay check of all 1,613 successes
+9102173_0|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:04:41|COMPLETED|attribution shard 0 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_1|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:04:52|COMPLETED|attribution shard 1 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_2|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:04:40|COMPLETED|attribution shard 2 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_3|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:04:59|COMPLETED|attribution shard 3 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_4|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:04:20|COMPLETED|attribution shard 4 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_5|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:05:28|COMPLETED|attribution shard 5 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_6|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:03:15|COMPLETED|attribution shard 6 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)
+9102173_7|attribute|a100_normal_q|billing=112,cpu=4,gres/gpu:a100=1,gres/gpu=1,mem=64G,node=1|00:03:33|COMPLETED|attribution shard 7 of 8 (cached scoring, seed 42, 100 successes per attack, Shapley on 40)

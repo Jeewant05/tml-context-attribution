@@ -131,5 +131,6 @@ The files in `data/nq/` are not ours and keep their own terms. They come from th
 - [x] Attribution code and tests (Yash, Nov 28)
 - [x] Pilot on 50 questions with Qwen3-8B, go/no-go per attack (Jeewant)
 - [x] Full generation on the deduplicated prompts (job 8997226, prompts md5 dcee204a814f2019d07ca5d9093fb06e): link 505/600 (84%), caps 593/600 (99%), two_copy 515/600 (86%), clean correct 425/600 (Nov 28). The Nov 25 numbers came from the pre-dedup file and are void.
-- [ ] Attribution, recovery
+- [x] Attribution (job 9102173, 8 A100 tasks, 0.597 A100-h): `outputs/scores/{method}.jsonl`, 300 examples (100 successes per attack, seed 42; Shapley on 40), 0 skipped, 0 errors; provenance in `outputs/scores/_run/run.part-*.json`. Pilot 9101756: `outputs/pilot/_run/audit.jsonl`, `outputs/replay_check/_run/errors.jsonl` (Nov 28)
+- [ ] Recovery (job 9106464)
 - [ ] `evaluate.py`, figures, report, slides (Adli)
