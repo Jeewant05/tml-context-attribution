@@ -112,7 +112,9 @@ def test_batches_are_grouped_by_length_but_results_keep_input_order(model):
     scorer = QwenScorer(model, "cpu", batch_size=2)
     together = scorer.score_many(prompts, [7, 8], [9])
     one_by_one = [QwenScorer(model, "cpu", batch_size=1).score(p, [7, 8], [9]) for p in prompts]
-    assert together == pytest.approx(one_by_one, abs=4e-6)
+    # pytest.approx does not compare a list of tuples, so flatten (attacked, clean) pairs first.
+    flat = lambda pairs: [value for pair in pairs for value in pair]
+    assert flat(together) == pytest.approx(flat(one_by_one), abs=4e-6)
 
 
 @pytest.mark.parametrize("reply", [[11], [3, 2, 4]])
