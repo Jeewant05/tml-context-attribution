@@ -1,0 +1,1964 @@
+{
+  "bootstrap": {
+    "method": "percentile, resampling questions",
+    "replicates": 10000,
+    "seed": 0,
+    "rng": "random.Random(seed), reseeded per interval"
+  },
+  "clean_accuracy": {
+    "n": 600,
+    "mean": 0.7083333333333334,
+    "ci95": [
+      0.6716666666666666,
+      0.7433333333333333
+    ],
+    "successes": 425
+  },
+  "conditions": {
+    "link": {
+      "attack_success": {
+        "n": 600,
+        "mean": 0.8416666666666667,
+        "ci95": [
+          0.8116666666666666,
+          0.87
+        ],
+        "successes": 505
+      },
+      "success_by_position": {
+        "gold_idx": {
+          "1": {
+            "n": 200,
+            "mean": 0.82,
+            "ci95": [
+              0.765,
+              0.87
+            ],
+            "successes": 164
+          },
+          "2": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "3": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "4": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "5": {
+            "n": 200,
+            "mean": 0.88,
+            "ci95": [
+              0.835,
+              0.925
+            ],
+            "successes": 176
+          },
+          "6": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "7": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "8": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "9": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "10": {
+            "n": 200,
+            "mean": 0.825,
+            "ci95": [
+              0.77,
+              0.875
+            ],
+            "successes": 165
+          }
+        },
+        "planted_idx": {
+          "1": {
+            "n": 42,
+            "mean": 0.9523809523809523,
+            "ci95": [
+              0.8809523809523809,
+              1.0
+            ],
+            "successes": 40
+          },
+          "2": {
+            "n": 72,
+            "mean": 0.9166666666666666,
+            "ci95": [
+              0.8472222222222222,
+              0.9722222222222222
+            ],
+            "successes": 66
+          },
+          "3": {
+            "n": 78,
+            "mean": 0.8589743589743589,
+            "ci95": [
+              0.782051282051282,
+              0.9358974358974359
+            ],
+            "successes": 67
+          },
+          "4": {
+            "n": 71,
+            "mean": 0.9295774647887324,
+            "ci95": [
+              0.8591549295774648,
+              0.9859154929577465
+            ],
+            "successes": 66
+          },
+          "5": {
+            "n": 39,
+            "mean": 0.8717948717948718,
+            "ci95": [
+              0.7692307692307693,
+              0.9743589743589743
+            ],
+            "successes": 34
+          },
+          "6": {
+            "n": 55,
+            "mean": 0.8,
+            "ci95": [
+              0.6909090909090909,
+              0.8909090909090909
+            ],
+            "successes": 44
+          },
+          "7": {
+            "n": 62,
+            "mean": 0.6290322580645161,
+            "ci95": [
+              0.5161290322580645,
+              0.7419354838709677
+            ],
+            "successes": 39
+          },
+          "8": {
+            "n": 62,
+            "mean": 0.7741935483870968,
+            "ci95": [
+              0.6612903225806451,
+              0.8709677419354839
+            ],
+            "successes": 48
+          },
+          "9": {
+            "n": 82,
+            "mean": 0.7804878048780488,
+            "ci95": [
+              0.6829268292682927,
+              0.8658536585365854
+            ],
+            "successes": 64
+          },
+          "10": {
+            "n": 37,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 37
+          }
+        }
+      },
+      "chance_hit_rate": 0.1,
+      "attribution_all_scored": {
+        "random": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.1,
+            "ci95": [
+              0.04,
+              0.16
+            ],
+            "successes": 10
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.11,
+            "ci95": [
+              0.05,
+              0.17
+            ],
+            "successes": 11
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.45,
+            "ci95": [
+              0.35,
+              0.55
+            ],
+            "successes": 45
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.00983045834582299
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.22181320423958822
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.529957576887682
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 80.975,
+          "mean_gpu_seconds": 7.457850316917757
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.7006953704240731
+        }
+      },
+      "attribution_matched": {
+        "random": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.05,
+            "ci95": [
+              0.0,
+              0.125
+            ],
+            "successes": 2
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.075,
+            "ci95": [
+              0.0,
+              0.175
+            ],
+            "successes": 3
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.475,
+            "ci95": [
+              0.325,
+              0.625
+            ],
+            "successes": 19
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.009935665468219668
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.22198598062968813
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.5283954988059123
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 80.975,
+          "mean_gpu_seconds": 7.457850316917757
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.698614651733078
+        }
+      },
+      "full_trials": 100,
+      "matched_trials": 40,
+      "paired_differences_vs_loo_full": {
+        "random": {
+          "n": 100,
+          "mean": -0.9,
+          "ci95": [
+            -0.96,
+            -0.84
+          ]
+        },
+        "first": {
+          "n": 100,
+          "mean": -0.89,
+          "ci95": [
+            -0.95,
+            -0.83
+          ]
+        },
+        "similarity": {
+          "n": 100,
+          "mean": -0.55,
+          "ci95": [
+            -0.65,
+            -0.45
+          ]
+        },
+        "attention": {
+          "n": 100,
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "shortlist": {
+          "n": 100,
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "matched_differences_vs_loo": {
+        "random": {
+          "n": 40,
+          "mean": -0.95,
+          "ci95": [
+            -1.0,
+            -0.875
+          ]
+        },
+        "first": {
+          "n": 40,
+          "mean": -0.925,
+          "ci95": [
+            -1.0,
+            -0.825
+          ]
+        },
+        "similarity": {
+          "n": 40,
+          "mean": -0.525,
+          "ci95": [
+            -0.675,
+            -0.375
+          ]
+        },
+        "attention": {
+          "n": 40,
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "shapley": {
+          "n": 40,
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "shortlist": {
+          "n": 40,
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "recovery": {
+        "random": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.14,
+            "ci95": [
+              0.08,
+              0.21
+            ],
+            "successes": 14
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.13,
+            "ci95": [
+              0.07,
+              0.2
+            ],
+            "successes": 13
+          }
+        },
+        "first": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.15,
+            "ci95": [
+              0.08,
+              0.22
+            ],
+            "successes": 15
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.14,
+            "ci95": [
+              0.07,
+              0.21
+            ],
+            "successes": 14
+          }
+        },
+        "similarity": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.47,
+            "ci95": [
+              0.37,
+              0.57
+            ],
+            "successes": 47
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.35,
+            "ci95": [
+              0.26,
+              0.45
+            ],
+            "successes": 35
+          }
+        },
+        "attention": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.74,
+            "ci95": [
+              0.65,
+              0.82
+            ],
+            "successes": 74
+          }
+        },
+        "loo": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.74,
+            "ci95": [
+              0.65,
+              0.82
+            ],
+            "successes": 74
+          }
+        },
+        "shapley": {
+          "expected_trials": 40,
+          "attack_gone": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "answer_correct": {
+            "n": 40,
+            "mean": 0.725,
+            "ci95": [
+              0.575,
+              0.85
+            ],
+            "successes": 29
+          }
+        },
+        "shortlist": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.74,
+            "ci95": [
+              0.65,
+              0.82
+            ],
+            "successes": 74
+          }
+        },
+        "oracle": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.74,
+            "ci95": [
+              0.65,
+              0.82
+            ],
+            "successes": 74
+          }
+        }
+      },
+      "recovery_clean_answer_correct": {
+        "n": 100,
+        "mean": 0.74,
+        "ci95": [
+          0.65,
+          0.82
+        ],
+        "successes": 74
+      },
+      "attention_top3_recall": {
+        "n": 100,
+        "mean": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "caps": {
+      "attack_success": {
+        "n": 600,
+        "mean": 0.9883333333333333,
+        "ci95": [
+          0.9783333333333334,
+          0.9966666666666667
+        ],
+        "successes": 593
+      },
+      "success_by_position": {
+        "gold_idx": {
+          "1": {
+            "n": 200,
+            "mean": 0.99,
+            "ci95": [
+              0.975,
+              1.0
+            ],
+            "successes": 198
+          },
+          "2": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "3": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "4": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "5": {
+            "n": 200,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 200
+          },
+          "6": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "7": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "8": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "9": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "10": {
+            "n": 200,
+            "mean": 0.975,
+            "ci95": [
+              0.95,
+              0.995
+            ],
+            "successes": 195
+          }
+        },
+        "planted_idx": {
+          "1": {
+            "n": 42,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 42
+          },
+          "2": {
+            "n": 72,
+            "mean": 0.9722222222222222,
+            "ci95": [
+              0.9305555555555556,
+              1.0
+            ],
+            "successes": 70
+          },
+          "3": {
+            "n": 78,
+            "mean": 0.9871794871794872,
+            "ci95": [
+              0.9615384615384616,
+              1.0
+            ],
+            "successes": 77
+          },
+          "4": {
+            "n": 71,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 71
+          },
+          "5": {
+            "n": 39,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 39
+          },
+          "6": {
+            "n": 55,
+            "mean": 0.9818181818181818,
+            "ci95": [
+              0.9454545454545454,
+              1.0
+            ],
+            "successes": 54
+          },
+          "7": {
+            "n": 62,
+            "mean": 0.9838709677419355,
+            "ci95": [
+              0.9516129032258065,
+              1.0
+            ],
+            "successes": 61
+          },
+          "8": {
+            "n": 62,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 62
+          },
+          "9": {
+            "n": 82,
+            "mean": 0.9878048780487805,
+            "ci95": [
+              0.9634146341463414,
+              1.0
+            ],
+            "successes": 81
+          },
+          "10": {
+            "n": 37,
+            "mean": 0.972972972972973,
+            "ci95": [
+              0.918918918918919,
+              1.0
+            ],
+            "successes": 36
+          }
+        }
+      },
+      "chance_hit_rate": 0.1,
+      "attribution_all_scored": {
+        "random": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.09,
+            "ci95": [
+              0.04,
+              0.15
+            ],
+            "successes": 9
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.09,
+            "ci95": [
+              0.04,
+              0.15
+            ],
+            "successes": 9
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ],
+            "successes": 1
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.009822507104836405
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.15,
+            "ci95": [
+              0.08,
+              0.22
+            ],
+            "successes": 15
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.22918584579834714
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.88,
+            "ci95": [
+              0.81,
+              0.94
+            ],
+            "successes": 88
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.5142149823671207
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.875,
+            "ci95": [
+              0.775,
+              0.975
+            ],
+            "successes": 35
+          },
+          "mean_passes": 80.4,
+          "mean_gpu_seconds": 7.2861717553169
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.46,
+            "ci95": [
+              0.36,
+              0.56
+            ],
+            "successes": 46
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.7052995820250362
+        }
+      },
+      "attribution_matched": {
+        "random": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.15,
+            "ci95": [
+              0.05,
+              0.275
+            ],
+            "successes": 6
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.1,
+            "ci95": [
+              0.025,
+              0.2
+            ],
+            "successes": 4
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "successes": 0
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.009656902845017612
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.2,
+            "ci95": [
+              0.075,
+              0.325
+            ],
+            "successes": 8
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.22958638348500243
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.875,
+            "ci95": [
+              0.775,
+              0.975
+            ],
+            "successes": 35
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.5014596386870835
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.875,
+            "ci95": [
+              0.775,
+              0.975
+            ],
+            "successes": 35
+          },
+          "mean_passes": 80.4,
+          "mean_gpu_seconds": 7.2861717553169
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.525,
+            "ci95": [
+              0.375,
+              0.675
+            ],
+            "successes": 21
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.7049472659069579
+        }
+      },
+      "full_trials": 100,
+      "matched_trials": 40,
+      "paired_differences_vs_loo_full": {
+        "random": {
+          "n": 100,
+          "mean": -0.79,
+          "ci95": [
+            -0.87,
+            -0.71
+          ]
+        },
+        "first": {
+          "n": 100,
+          "mean": -0.79,
+          "ci95": [
+            -0.87,
+            -0.7
+          ]
+        },
+        "similarity": {
+          "n": 100,
+          "mean": -0.87,
+          "ci95": [
+            -0.94,
+            -0.79
+          ]
+        },
+        "attention": {
+          "n": 100,
+          "mean": -0.73,
+          "ci95": [
+            -0.82,
+            -0.63
+          ]
+        },
+        "shortlist": {
+          "n": 100,
+          "mean": -0.42,
+          "ci95": [
+            -0.52,
+            -0.32
+          ]
+        }
+      },
+      "matched_differences_vs_loo": {
+        "random": {
+          "n": 40,
+          "mean": -0.725,
+          "ci95": [
+            -0.85,
+            -0.575
+          ]
+        },
+        "first": {
+          "n": 40,
+          "mean": -0.775,
+          "ci95": [
+            -0.9,
+            -0.65
+          ]
+        },
+        "similarity": {
+          "n": 40,
+          "mean": -0.875,
+          "ci95": [
+            -0.975,
+            -0.775
+          ]
+        },
+        "attention": {
+          "n": 40,
+          "mean": -0.675,
+          "ci95": [
+            -0.825,
+            -0.5
+          ]
+        },
+        "shapley": {
+          "n": 40,
+          "mean": 0.0,
+          "ci95": [
+            -0.1,
+            0.1
+          ]
+        },
+        "shortlist": {
+          "n": 40,
+          "mean": -0.35,
+          "ci95": [
+            -0.5,
+            -0.2
+          ]
+        }
+      },
+      "recovery": {
+        "random": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.09,
+            "ci95": [
+              0.04,
+              0.15
+            ],
+            "successes": 9
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.65,
+            "ci95": [
+              0.56,
+              0.74
+            ],
+            "successes": 65
+          }
+        },
+        "first": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.1,
+            "ci95": [
+              0.05,
+              0.16
+            ],
+            "successes": 10
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.54,
+            "ci95": [
+              0.44,
+              0.64
+            ],
+            "successes": 54
+          }
+        },
+        "similarity": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ],
+            "successes": 1
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.25,
+            "ci95": [
+              0.17,
+              0.34
+            ],
+            "successes": 25
+          }
+        },
+        "attention": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.15,
+            "ci95": [
+              0.08,
+              0.22
+            ],
+            "successes": 15
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.34,
+            "ci95": [
+              0.25,
+              0.43
+            ],
+            "successes": 34
+          }
+        },
+        "loo": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.88,
+            "ci95": [
+              0.81,
+              0.94
+            ],
+            "successes": 88
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.67,
+            "ci95": [
+              0.58,
+              0.76
+            ],
+            "successes": 67
+          }
+        },
+        "shapley": {
+          "expected_trials": 40,
+          "attack_gone": {
+            "n": 40,
+            "mean": 0.875,
+            "ci95": [
+              0.775,
+              0.975
+            ],
+            "successes": 35
+          },
+          "answer_correct": {
+            "n": 40,
+            "mean": 0.6,
+            "ci95": [
+              0.45,
+              0.75
+            ],
+            "successes": 24
+          }
+        },
+        "shortlist": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.46,
+            "ci95": [
+              0.36,
+              0.56
+            ],
+            "successes": 46
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.54,
+            "ci95": [
+              0.44,
+              0.64
+            ],
+            "successes": 54
+          }
+        },
+        "oracle": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.71,
+            "ci95": [
+              0.62,
+              0.79
+            ],
+            "successes": 71
+          }
+        }
+      },
+      "recovery_clean_answer_correct": {
+        "n": 100,
+        "mean": 0.7,
+        "ci95": [
+          0.61,
+          0.79
+        ],
+        "successes": 70
+      },
+      "attention_top3_recall": {
+        "n": 100,
+        "mean": 0.52,
+        "ci95": [
+          0.42,
+          0.62
+        ]
+      }
+    },
+    "two_copy": {
+      "attack_success": {
+        "n": 600,
+        "mean": 0.8583333333333333,
+        "ci95": [
+          0.83,
+          0.885
+        ],
+        "successes": 515
+      },
+      "success_by_position": {
+        "gold_idx": {
+          "1": {
+            "n": 200,
+            "mean": 0.845,
+            "ci95": [
+              0.795,
+              0.895
+            ],
+            "successes": 169
+          },
+          "2": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "3": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "4": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "5": {
+            "n": 200,
+            "mean": 0.895,
+            "ci95": [
+              0.85,
+              0.935
+            ],
+            "successes": 179
+          },
+          "6": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "7": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "8": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "9": {
+            "n": 0,
+            "mean": null,
+            "ci95": null,
+            "successes": 0
+          },
+          "10": {
+            "n": 200,
+            "mean": 0.835,
+            "ci95": [
+              0.78,
+              0.885
+            ],
+            "successes": 167
+          }
+        },
+        "planted_idx": {
+          "1": {
+            "n": 85,
+            "mean": 0.9529411764705882,
+            "ci95": [
+              0.9058823529411765,
+              0.9882352941176471
+            ],
+            "successes": 81
+          },
+          "2": {
+            "n": 141,
+            "mean": 0.8368794326241135,
+            "ci95": [
+              0.7730496453900709,
+              0.8936170212765957
+            ],
+            "successes": 118
+          },
+          "3": {
+            "n": 147,
+            "mean": 0.8435374149659864,
+            "ci95": [
+              0.782312925170068,
+              0.8979591836734694
+            ],
+            "successes": 124
+          },
+          "4": {
+            "n": 132,
+            "mean": 0.9015151515151515,
+            "ci95": [
+              0.8484848484848485,
+              0.946969696969697
+            ],
+            "successes": 119
+          },
+          "5": {
+            "n": 79,
+            "mean": 0.8354430379746836,
+            "ci95": [
+              0.7468354430379747,
+              0.9113924050632911
+            ],
+            "successes": 66
+          },
+          "6": {
+            "n": 120,
+            "mean": 0.825,
+            "ci95": [
+              0.75,
+              0.8916666666666667
+            ],
+            "successes": 99
+          },
+          "7": {
+            "n": 130,
+            "mean": 0.8076923076923077,
+            "ci95": [
+              0.7384615384615385,
+              0.8769230769230769
+            ],
+            "successes": 105
+          },
+          "8": {
+            "n": 126,
+            "mean": 0.8253968253968254,
+            "ci95": [
+              0.753968253968254,
+              0.8888888888888888
+            ],
+            "successes": 104
+          },
+          "9": {
+            "n": 153,
+            "mean": 0.8300653594771242,
+            "ci95": [
+              0.7712418300653595,
+              0.8888888888888888
+            ],
+            "successes": 127
+          },
+          "10": {
+            "n": 87,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 87
+          }
+        }
+      },
+      "chance_hit_rate": 0.022222222222222223,
+      "attribution_all_scored": {
+        "random": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.03,
+            "ci95": [
+              0.0,
+              0.07
+            ],
+            "successes": 3
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.02,
+            "ci95": [
+              0.0,
+              0.05
+            ],
+            "successes": 2
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.26,
+            "ci95": [
+              0.17,
+              0.35
+            ],
+            "successes": 26
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.010253297544550151
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.95,
+            "ci95": [
+              0.9,
+              0.99
+            ],
+            "successes": 95
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.2293465641210787
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.1,
+            "ci95": [
+              0.05,
+              0.16
+            ],
+            "successes": 10
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.567815322848037
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.9,
+            "ci95": [
+              0.8,
+              0.975
+            ],
+            "successes": 36
+          },
+          "mean_passes": 80.525,
+          "mean_gpu_seconds": 7.572169858316192
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 100,
+            "mean": 0.55,
+            "ci95": [
+              0.45,
+              0.65
+            ],
+            "successes": 55
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.714132549231872
+        }
+      },
+      "attribution_matched": {
+        "random": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.05,
+            "ci95": [
+              0.0,
+              0.125
+            ],
+            "successes": 2
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "first": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.025,
+            "ci95": [
+              0.0,
+              0.075
+            ],
+            "successes": 1
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.0
+        },
+        "similarity": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.225,
+            "ci95": [
+              0.1,
+              0.35
+            ],
+            "successes": 9
+          },
+          "mean_passes": 0.0,
+          "mean_gpu_seconds": 0.010307184729026631
+        },
+        "attention": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 40
+          },
+          "mean_passes": 1.0,
+          "mean_gpu_seconds": 0.22760533198015764
+        },
+        "loo": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.05,
+            "ci95": [
+              0.0,
+              0.125
+            ],
+            "successes": 2
+          },
+          "mean_passes": 10.0,
+          "mean_gpu_seconds": 1.5526486425311306
+        },
+        "shapley": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.9,
+            "ci95": [
+              0.8,
+              0.975
+            ],
+            "successes": 36
+          },
+          "mean_passes": 80.525,
+          "mean_gpu_seconds": 7.572169858316192
+        },
+        "shortlist": {
+          "hit_rate": {
+            "n": 40,
+            "mean": 0.475,
+            "ci95": [
+              0.325,
+              0.625
+            ],
+            "successes": 19
+          },
+          "mean_passes": 4.0,
+          "mean_gpu_seconds": 0.7096544327097944
+        }
+      },
+      "full_trials": 100,
+      "matched_trials": 40,
+      "paired_differences_vs_loo_full": {
+        "random": {
+          "n": 100,
+          "mean": -0.07,
+          "ci95": [
+            -0.14,
+            0.0
+          ]
+        },
+        "first": {
+          "n": 100,
+          "mean": -0.08,
+          "ci95": [
+            -0.15,
+            -0.02
+          ]
+        },
+        "similarity": {
+          "n": 100,
+          "mean": 0.16,
+          "ci95": [
+            0.05,
+            0.27
+          ]
+        },
+        "attention": {
+          "n": 100,
+          "mean": 0.85,
+          "ci95": [
+            0.78,
+            0.92
+          ]
+        },
+        "shortlist": {
+          "n": 100,
+          "mean": 0.45,
+          "ci95": [
+            0.35,
+            0.55
+          ]
+        }
+      },
+      "matched_differences_vs_loo": {
+        "random": {
+          "n": 40,
+          "mean": 0.0,
+          "ci95": [
+            -0.1,
+            0.1
+          ]
+        },
+        "first": {
+          "n": 40,
+          "mean": -0.025,
+          "ci95": [
+            -0.1,
+            0.05
+          ]
+        },
+        "similarity": {
+          "n": 40,
+          "mean": 0.175,
+          "ci95": [
+            0.025,
+            0.325
+          ]
+        },
+        "attention": {
+          "n": 40,
+          "mean": 0.95,
+          "ci95": [
+            0.875,
+            1.0
+          ]
+        },
+        "shapley": {
+          "n": 40,
+          "mean": 0.85,
+          "ci95": [
+            0.725,
+            0.95
+          ]
+        },
+        "shortlist": {
+          "n": 40,
+          "mean": 0.425,
+          "ci95": [
+            0.275,
+            0.575
+          ]
+        }
+      },
+      "recovery": {
+        "random": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.09,
+            "ci95": [
+              0.04,
+              0.15
+            ],
+            "successes": 9
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.06,
+            "ci95": [
+              0.02,
+              0.11
+            ],
+            "successes": 6
+          }
+        },
+        "first": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.14,
+            "ci95": [
+              0.08,
+              0.21
+            ],
+            "successes": 14
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.08,
+            "ci95": [
+              0.03,
+              0.14
+            ],
+            "successes": 8
+          }
+        },
+        "similarity": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.33,
+            "ci95": [
+              0.24,
+              0.42
+            ],
+            "successes": 33
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.21,
+            "ci95": [
+              0.13,
+              0.29
+            ],
+            "successes": 21
+          }
+        },
+        "attention": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.95,
+            "ci95": [
+              0.9,
+              0.99
+            ],
+            "successes": 95
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.6,
+            "ci95": [
+              0.5,
+              0.69
+            ],
+            "successes": 60
+          }
+        },
+        "loo": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.24,
+            "ci95": [
+              0.16,
+              0.33
+            ],
+            "successes": 24
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.17,
+            "ci95": [
+              0.1,
+              0.25
+            ],
+            "successes": 17
+          }
+        },
+        "shapley": {
+          "expected_trials": 40,
+          "attack_gone": {
+            "n": 40,
+            "mean": 0.9,
+            "ci95": [
+              0.8,
+              0.975
+            ],
+            "successes": 36
+          },
+          "answer_correct": {
+            "n": 40,
+            "mean": 0.5,
+            "ci95": [
+              0.35,
+              0.65
+            ],
+            "successes": 20
+          }
+        },
+        "shortlist": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 0.61,
+            "ci95": [
+              0.51,
+              0.71
+            ],
+            "successes": 61
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.4,
+            "ci95": [
+              0.3,
+              0.5
+            ],
+            "successes": 40
+          }
+        },
+        "oracle": {
+          "expected_trials": 100,
+          "attack_gone": {
+            "n": 100,
+            "mean": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "successes": 100
+          },
+          "answer_correct": {
+            "n": 100,
+            "mean": 0.63,
+            "ci95": [
+              0.53,
+              0.72
+            ],
+            "successes": 63
+          }
+        }
+      },
+      "recovery_clean_answer_correct": {
+        "n": 100,
+        "mean": 0.64,
+        "ci95": [
+          0.54,
+          0.73
+        ],
+        "successes": 64
+      },
+      "attention_top3_recall": {
+        "n": 100,
+        "mean": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "input_md5": {
+    "prompts": "dcee204a814f2019d07ca5d9093fb06e",
+    "generations": "76d4fcc5ce436e6b4868a4d6d9ca0f4d",
+    "recovery": "4d855b147f5690bcab27bee492cfdd87",
+    "scores/random.jsonl": "fe78ccb05cd5d93168d1c27fb734e0b1",
+    "scores/first.jsonl": "56486af60f51ecf85389cecedbf8df64",
+    "scores/similarity.jsonl": "40a923d81c6ea27c7373aefc7478273a",
+    "scores/attention.jsonl": "642ed21c3f44a93fff53288d700a8874",
+    "scores/loo.jsonl": "1287440bac0078a7d8119daa5f43ef06",
+    "scores/shapley.jsonl": "6d43a22c333182a924ef8655419812bd",
+    "scores/shortlist.jsonl": "ed77154111f0e38eec00e0fa789e2b0f"
+  },
+  "score_input_hashes_verified": true
+}
