@@ -194,49 +194,56 @@ def summarize(prompts, score_files, recovery=(), *, seed=42, bootstrap=2000):
 
 
 def plot(summary, path):
+    """Draw Figure 3 at its printed size (6.5 in wide, 8 pt text), saved at 300 dpi."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4.4), layout="constrained")
-    colors = ["#1a6e72", "#954323"]
-    n_scores = summary["matched_score_questions"]
-    left.axhline(0, color="0.65", linewidth=.9)
-    if n_scores:
-        for x, method in enumerate(METHODS):
-            for offset, field, color, caption in zip(
-                (-.13, .13), ("gap", "raw_gap"), colors, ("Attack margin", "Attacked reply alone")
-            ):
-                values = [row[field] for row in summary["score_gap_cases"][method]]
-                left.scatter([x+offset]*len(values), values, color=color, alpha=.25, s=15)
-                est = summary["ranking"][method][field]
-                left.vlines(x+offset, *est["ci95"], color=color, linewidth=1.5)
-                left.scatter(x+offset, est["mean"], color=color, marker="D", s=36,
-                             label=caption if x == 0 else None)
-        left.legend(frameon=False, fontsize=9)
-    else:
-        left.text(.5, .65, "No shared two-copy scores yet", ha="center", transform=left.transAxes)
-    left.set(title=f"Source score gap (n = {n_scores})", ylabel="Weaker copy minus best other passage (nats)",
-             xticks=[0, 1], xticklabels=["LOO", "Shapley"], xlim=(-.55, 1.55))
-    n_recovery = summary["paired_recovery_questions"]
-    if n_recovery:
-        for i, method in enumerate(METHODS):
-            stats = summary["recovery"][method]
-            x = np.asarray([1, 2]) + (-.025 if i == 0 else .025)
-            right.plot(x, [stats[k]["mean"] for k in ("top1", "top2")],
-                       marker="o", color=colors[i], label=LABELS[method])
-            for xx, k in zip(x, ("top1", "top2")):
-                right.vlines(xx, *stats[k]["ci95"], color=colors[i])
-        right.legend(frameon=False, fontsize=9)
-    else:
-        right.text(.5, .52, "Awaiting matched top-one and\ntop-two recovery runs", ha="center",
-                   va="center", transform=right.transAxes)
-    right.set(title=f"Recovery on paired questions (n = {n_recovery})", ylabel="Fraction with attack gone",
-              xticks=[1, 2], xticklabels=["Remove top one", "Remove top two"], ylim=(-.04, 1.04),
-              xlim=(.75, 2.25))
-    fig.supxlabel("Intervals show 95% question-bootstrap estimates.", fontsize=9)
-    fig.savefig(path, dpi=180)
-    plt.close(fig)
+    rc = {"font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "xtick.labelsize": 7,
+          "ytick.labelsize": 7, "legend.fontsize": 7, "axes.linewidth": .6,
+          "xtick.major.width": .6, "ytick.major.width": .6, "lines.linewidth": 1}
+    with plt.rc_context(rc):
+        fig, (left, right) = plt.subplots(1, 2, figsize=(6.5, 2.9), layout="constrained")
+        colors = ["#1a6e72", "#954323"]
+        n_scores = summary["matched_score_questions"]
+        left.axhline(0, color="0.65", linewidth=.7)
+        if n_scores:
+            for x, method in enumerate(METHODS):
+                for offset, field, color, caption in zip(
+                    (-.13, .13), ("gap", "raw_gap"), colors, ("Attack margin", "Attacked reply alone")
+                ):
+                    values = [row[field] for row in summary["score_gap_cases"][method]]
+                    left.scatter([x+offset]*len(values), values, color=color, alpha=.3, s=7,
+                                 linewidths=0)
+                    est = summary["ranking"][method][field]
+                    left.vlines(x+offset, *est["ci95"], color=color, linewidth=1.2)
+                    left.scatter(x+offset, est["mean"], color=color, marker="D", s=18,
+                                 label=caption if x == 0 else None, zorder=3)
+            left.legend(frameon=False, loc="lower right")
+        else:
+            left.text(.5, .65, "No shared two-copy scores yet", ha="center", transform=left.transAxes)
+        left.set(title=f"Score gap (n = {n_scores})",
+                 ylabel="Weaker copy minus best\nother passage (nats)",
+                 xticks=[0, 1], xticklabels=["LOO", "Shapley"], xlim=(-.55, 1.55))
+        n_recovery = summary["paired_recovery_questions"]
+        if n_recovery:
+            for i, method in enumerate(METHODS):
+                stats = summary["recovery"][method]
+                x = np.asarray([1, 2]) + (-.025 if i == 0 else .025)
+                right.plot(x, [stats[k]["mean"] for k in ("top1", "top2")],
+                           marker="o", markersize=4, color=colors[i], label=LABELS[method])
+                for xx, k in zip(x, ("top1", "top2")):
+                    right.vlines(xx, *stats[k]["ci95"], color=colors[i], linewidth=1)
+            right.legend(frameon=False, loc="upper left")
+        else:
+            right.text(.5, .52, "Awaiting matched top-one and\ntop-two recovery runs", ha="center",
+                       va="center", transform=right.transAxes)
+        right.set(title=f"Recovery on the same questions (n = {n_recovery})",
+                  ylabel="Share with attack gone",
+                  xticks=[1, 2], xticklabels=["Remove top one", "Remove top two"], ylim=(-.04, 1.04),
+                  xlim=(.75, 2.25))
+        fig.savefig(path, dpi=300)
+        plt.close(fig)
 
 
 def main():
