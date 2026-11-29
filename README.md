@@ -19,7 +19,7 @@ TML Fall 2026 final project. We plant attacker text in 1 of the 10 retrieved pas
 ```
 data/nq/           the three 10-passage NQ-Open files (source data, see below)
 data/              prompts.jsonl (Dominic). Other raw downloads go in data/raw/ (not committed).
-src/               scripts: generate.py, attribute.py, recover.py, analyze_two_copy.py, ... (evaluate.py: not yet written)
+src/               scripts: generate.py, attribute.py, recover.py, analyze_two_copy.py, results_stats.py, ... (evaluate.py: not yet written)
 outputs/           generations.jsonl, recovery.jsonl (Jeewant)
 outputs/scores/    one {method}.jsonl per attribution method
 docs/              project plan
