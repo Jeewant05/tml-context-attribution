@@ -25,7 +25,10 @@ is one forward pass at about 1,500 tokens (measured Nov 24).
 
 **Code provenance.** Attribution (9102173) records `code_sha256` for its source files; recomputed at
 repo commit 6546c65 it matches all 8 shards (`af5e9c30…`), as do the prompts and generations sha256.
-Generation (8997226) and recovery (9106464) record no code hashes. The md5s of the ARC copies of
-`src/generate.py`, `src/dry_run.py`, `src/common.py` and `src/recover.py` are not yet checked against
-the repo (repo values at 6546c65: `6d6910f0…`, `65b3d841…`, `ee343ffc…`, `3df991fd…`); until then they
-are unknown.
+Generation (8997226) and recovery (9106464) record no code hashes. Checked Nov 28 on the ARC login
+node: the md5s of the `~/tml` copies of `src/generate.py` (`6d6910f051cecf09e29c36e71d007a70`),
+`src/dry_run.py` (`65b3d84120d665673d9f25e4cb88a48a`), `src/common.py`
+(`ee343ffcf8545fe3032fd4633be16794`) and `src/recover.py` (`3df991fd90afb407f550e205fb64f2d7`) match
+repo commit 6546c65. This shows the ARC copies match now; file modification times were not checked, so
+an edit made and reverted between the jobs and this check would not show.
+
