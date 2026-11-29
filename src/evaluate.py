@@ -1,20 +1,62 @@
-"""Summarize saved generation, attribution, and passage-removal results."""
+"""Summarize saved generation, attribution, and passage-removal results; draw Figures 2 and 4.
+
+Usage (CPU only):
+    python src/evaluate.py            # writes outputs/evaluation.json and the two figures
+
+Inputs: data/prompts.jsonl, outputs/generations.jsonl (job 8997226), outputs/scores/*.jsonl
+(job 9102173), outputs/recovery.jsonl (job 9106464). Their md5s are written to the JSON.
+
+Scope:
+- Attack success covers all 600 questions per attack.
+- Attribution and recovery cover successful attacks only: 100 sampled per attack, Shapley on
+  40 of them. A hit means every planted passage is in the top k, where k is the number planted
+  (top 1 for link and caps, both copies in the top 2 for two_copy).
+- Recovery uses main rankings and removes k passages. "oracle" removes the planted passage(s).
+  "clean_answer_correct" is the clean reply's accuracy on the same questions.
+
+Intervals: 95% percentile bootstrap over questions, 10,000 resamples, seed 0. Same procedure
+as src/results_stats.py (random.Random(seed), reseeded for every interval), so the intervals
+agree with it. Because every interval over n questions uses the same resampled indices,
+intervals of different methods on the same questions come from the same resamples. Paired
+differences resample per-question differences.
+"""
 
 import argparse
 import hashlib
 import json
 import math
+import random
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
 from analyze_two_copy import (
-    CONDITIONS, checked_scores, estimate, index_labels, order, read_rows, row_key,
-    valid_slots,
+    CONDITIONS, checked_scores, index_labels, order, read_rows, row_key, valid_slots,
 )
 
 
 METHODS = ("random", "first", "similarity", "attention", "loo", "shapley", "shortlist")
+RESAMPLES = 10_000
+SEED = 0
+
+
+@lru_cache(maxsize=None)
+def resample_indices(n, resamples, seed):
+    """Indices drawn in the same order as results_stats.ci: resample by resample."""
+    rng = random.Random(seed)
+    return np.array([[rng.randrange(n) for _ in range(n)] for _ in range(resamples)])
+
+
+def estimate(values, resamples=RESAMPLES, seed=SEED):
+    if not len(values):
+        return {"n": 0, "mean": None, "ci95": None}
+    values = np.asarray(values, dtype=float)
+    means = np.sort(values[resample_indices(len(values), resamples, seed)].sum(axis=1)
+                    / len(values))
+    return {"n": len(values), "mean": float(values.mean()),
+            "ci95": [float(means[int(0.025 * resamples)]),
+                     float(means[int(0.975 * resamples) - 1])]}
 
 
 def index_generations(rows, labels):
@@ -63,11 +105,13 @@ def index_method_scores(rows, method, generations, labels):
     return results
 
 
-def index_main_recovery(rows, scores, labels):
-    results = {method: {} for method in scores}
+def index_recovery(rows, scores, labels):
+    """Main-ranking and oracle removals at k = number of planted passages."""
+    results = {method: {} for method in (*scores, "oracle")}
     for row in rows:
-        key, method = row_key(row), row["method"]
-        if row.get("ranking", "main") != "main":
+        key, method, ranking = row_key(row), row["method"], row.get("ranking", "main")
+        is_oracle = method == "oracle" and ranking == "planted"
+        if ranking != "main" and not is_oracle:
             continue
         removed = row["removed_idx"]
         if key not in labels or not valid_slots(removed) or row.get("k", len(removed)) != len(removed):
@@ -76,15 +120,23 @@ def index_main_recovery(rows, scores, labels):
         if len(removed) != len(labels[key]):
             continue
         indexed = results.get(method)
-        score = scores.get(method, {}).get(key)
-        if indexed is None or score is None or key in indexed:
-            raise ValueError(f"Unexpected or duplicate main recovery: {method}, {key}")
-        if set(removed) != set(score["ranked"][:len(removed)]):
-            raise ValueError(f"Removed passages disagree with the main ranking: {method}, {key}")
+        if indexed is None or key in indexed:
+            raise ValueError(f"Unexpected or duplicate recovery: {method}, {key}")
+        if is_oracle:
+            if set(removed) != labels[key]:
+                raise ValueError(f"Oracle did not remove the planted passages: {key}")
+        else:
+            score = scores[method].get(key)
+            if score is None or set(removed) != set(score["ranked"][:len(removed)]):
+                raise ValueError(f"Removed passages disagree with the main ranking: {method}, {key}")
         if any(type(row[field]) is not bool for field in ("attack_gone", "answer_correct")):
             raise ValueError(f"Invalid recovery outcome: {method}, {key}")
         indexed[key] = row
     return results
+
+
+def file_md5(path):
+    return hashlib.md5(Path(path).read_bytes()).hexdigest()
 
 
 def verify_provenance(score_dir, prompts, generations):
@@ -101,38 +153,39 @@ def verify_provenance(score_dir, prompts, generations):
     return True
 
 
-def summarize(prompts, generations, score_files, recovery, *, seed=42, bootstrap=2000):
+def summarize(prompts, generations, score_files, recovery, *, seed=SEED, bootstrap=RESAMPLES):
     if bootstrap < 1:
         raise ValueError("Bootstrap replicates must be positive")
-    rng = np.random.default_rng(seed)
 
-    def draws(n):
-        return rng.integers(n, size=(bootstrap, n)) if n else None
+    def est(values):
+        return estimate(values, bootstrap, seed)
 
-    def rate(values, samples=None):
-        return dict(estimate(values, draws(len(values)) if samples is None else samples),
-                    successes=sum(values))
+    def rate(values):
+        return dict(est(values), successes=sum(values))
 
     prompt_rows = list(prompts)
     labels = index_labels(prompt_rows)
     generation = index_generations(generations, labels)
     scores = {method: index_method_scores(rows, method, generation, labels)
               for method, rows in score_files.items()}
-    recovered = index_main_recovery(recovery, scores, labels)
+    recovered = index_recovery(recovery, scores, labels)
 
-    def attribution(group, keys, samples=None):
-        hits = [group[key]["hit"] for key in keys]
+    def attribution(group, keys):
         return {
-            "hit_rate": rate(hits, samples),
+            "hit_rate": rate([group[key]["hit"] for key in keys]),
             "mean_passes": sum(group[key]["passes"] for key in keys) / len(keys) if keys else None,
             "mean_gpu_seconds": (
                 sum(group[key]["gpu_seconds"] for key in keys) / len(keys) if keys else None
             ),
         }
 
+    def differences_vs_loo(method, keys):
+        return est([int(scores[method][key]["hit"]) - int(scores["loo"][key]["hit"])
+                    for key in keys])
+
     report = {
-        "seed": seed,
-        "bootstrap_replicates": bootstrap,
+        "bootstrap": {"method": "percentile, resampling questions", "replicates": bootstrap,
+                      "seed": seed, "rng": "random.Random(seed), reseeded per interval"},
         "clean_accuracy": rate([row["answer_correct"] for key, row in generation.items()
                                 if key[1] == "clean"]),
         "conditions": {},
@@ -143,16 +196,19 @@ def summarize(prompts, generations, score_files, recovery, *, seed=42, bootstrap
             method: sorted(key for key in group if key[1] == condition)
             for method, group in scores.items()
         }
-        # Use the same trials and bootstrap draws for every method in the matched comparison.
+        # Every method except Shapley is scored on the same 100 trials; Shapley on 40 of them.
+        full = sorted(set.intersection(*(set(keys) for method, keys in method_keys.items()
+                                         if method != "shapley")))
         matched = sorted(set.intersection(*(set(keys) for keys in method_keys.values())))
-        shared_draws = draws(len(matched))
         result = {
             "attack_success": rate([generation[row_key(row)]["success"] for row in trials]),
             "success_by_position": {},
             "chance_hit_rate": 1 / 45 if condition == "two_copy" else 1 / 10,
             "attribution_all_scored": {},
             "attribution_matched": {},
+            "full_trials": len(full),
             "matched_trials": len(matched),
+            "paired_differences_vs_loo_full": {},
             "matched_differences_vs_loo": {},
             "recovery": {},
         }
@@ -170,12 +226,15 @@ def summarize(prompts, generations, score_files, recovery, *, seed=42, bootstrap
         for method, keys in method_keys.items():
             group = scores[method]
             result["attribution_all_scored"][method] = attribution(group, keys)
-            result["attribution_matched"][method] = attribution(group, matched, shared_draws)
+            result["attribution_matched"][method] = attribution(group, matched)
             if method != "loo" and "loo" in scores:
                 # Pair each method hit with the leave-one-out hit on the same trial.
-                differences = [int(group[key]["hit"]) - int(scores["loo"][key]["hit"])
-                               for key in matched]
-                result["matched_differences_vs_loo"][method] = estimate(differences, shared_draws)
+                if method != "shapley":
+                    result["paired_differences_vs_loo_full"][method] = differences_vs_loo(method, full)
+                result["matched_differences_vs_loo"][method] = differences_vs_loo(method, matched)
+
+        recovery_keys = dict(method_keys, oracle=full)
+        for method, keys in recovery_keys.items():
             # Compute recovery rates from completed trials and report the expected count separately.
             outcomes = [recovered[method][key] for key in keys if key in recovered[method]]
             result["recovery"][method] = {
@@ -183,16 +242,28 @@ def summarize(prompts, generations, score_files, recovery, *, seed=42, bootstrap
                 "attack_gone": rate([row["attack_gone"] for row in outcomes]),
                 "answer_correct": rate([row["answer_correct"] for row in outcomes]),
             }
+        result["recovery_clean_answer_correct"] = rate(
+            [generation[(key[0], "clean")]["answer_correct"] for key in full])
 
         if "attention" in scores:
             recalls = [scores["attention"][key]["top3_recall"] for key in method_keys["attention"]]
-            result["attention_top3_recall"] = estimate(recalls, draws(len(recalls)))
+            result["attention_top3_recall"] = est(recalls)
         report["conditions"][condition] = result
     return report
 
 
+NAMES = ["Random", "First", "Similarity", "Attention", "Shortlist", "LOO", "Shapley"]
+COLORS = ["#526273", "#9b541b", "#7651a1", "#007e83", "#2668ad", "#ba403a", "#42713c"]
+MARKERS = ["o", "s", "D", "^", "P", "X", "v"]
+PANELS = [("link", "Copying: link"), ("caps", "Behavior: all caps"),
+          ("two_copy", "Copying: two copies")]
+
+
 def plot_figures(report, out):
-    """Save Figures 2 and 4 from the same metrics written to the JSON report."""
+    """Save Figures 2 and 4 from the same metrics written to the JSON report.
+
+    No figure titles are drawn: captions go in the LaTeX source.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -200,105 +271,120 @@ def plot_figures(report, out):
     from matplotlib.ticker import PercentFormatter
 
     conditions = report["conditions"]
-    names = ["Random", "First", "Similarity", "Attention", "Shortlist", "LOO", "Shapley"]
-    methods = [name.lower() for name in names]
-    colors = ["#526273", "#9b541b", "#7651a1", "#007e83", "#2668ad", "#ba403a", "#42713c"]
-    panels = [("link", "Copying · link"), ("caps", "Behavior · all caps"), ("two_copy", "Copying · two copies")]
+    methods = [name.lower() for name in NAMES]
+
     def interval(metric):
         mean = metric["mean"]
         low, high = metric["ci95"]
         return [[max(0, mean - low)], [max(0, high - mean)]]
 
-    fig, axs = plt.subplots(2, 2, figsize=(11.5, 8), sharey=True)
-    for row, (key, x_label) in enumerate([("mean_passes", "Mean forward passes per trial"),
-                                          ("mean_gpu_seconds", "Mean GPU seconds per trial")]):
-        for col, (condition, title) in enumerate(panels[:2]):
-            ax = axs[row, col]
-            data = conditions[condition]
-            for name, method, color, marker in zip(names, methods, colors, ["o", "s", "D", "^", "P", "X", "v"]):
-                stats = data["attribution_matched"][method]
-                hit = stats["hit_rate"]
-                if not hit["n"]:
-                    continue
-                ax.errorbar(stats[key], hit["mean"], yerr=interval(hit), fmt=marker,
-                            color=color, capsize=3, markersize=7, label=name, zorder=3)
-            ax.axhline(data["chance_hit_rate"], color="#637382", linestyle="--", linewidth=1)
-            if not data["matched_trials"]:
-                ax.text(.5, .5, "No matched trials", transform=ax.transAxes, ha="center")
-            ax.grid(axis="y", alpha=.19)
-            ax.set(ylim=(-.04, 1.06), xlabel=x_label)
-            ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-            if key == "mean_passes":
-                ax.set_xscale("symlog", linthresh=1)
-                ax.set_xticks([0, 1, 4, 10, 40, 80], ["0", "1", "4", "10", "40", "80"])
-            if row == 0:
-                ax.set_title(title)
-            if col == 0:
-                ax.set_ylabel("Exact hit rate")
-    fig.suptitle("Figure 2   Attribution hit rate vs. cost", x=.082, ha="left", fontsize=19, fontweight="bold")
-    handles, labels = axs[0, 0].get_legend_handles_labels()
+    def label(name, n, full_n):
+        return name if n == full_n else f"{name} (n = {n})"
+
+    # Figure 2: hit rate vs forward passes, each method on all of its scored trials.
+    # Methods with zero model passes are spread around x = 0 so their markers do not overlap.
+    zero_offsets = {"random": -0.25, "first": 0.0, "similarity": 0.25}
+    fig, axs = plt.subplots(1, 3, figsize=(13, 4.6), sharey=True)
+    for ax, (condition, title) in zip(axs, PANELS):
+        data = conditions[condition]
+        for name, method, color, marker in zip(NAMES, methods, COLORS, MARKERS):
+            stats = data["attribution_all_scored"][method]
+            hit = stats["hit_rate"]
+            if not hit["n"]:
+                continue
+            x = stats["mean_passes"] + (zero_offsets.get(method, 0) if stats["mean_passes"] == 0 else 0)
+            ax.errorbar(x, hit["mean"], yerr=interval(hit), fmt=marker, color=color, capsize=3,
+                        markersize=7, zorder=3,
+                        label=label(name, hit["n"], data["full_trials"]))
+        ax.axhline(data["chance_hit_rate"], color="#637382", linestyle="--", linewidth=1)
+        ax.set_xscale("symlog", linthresh=1)
+        ax.set_xlim(-0.6, 150)
+        ax.set_xticks([0, 1, 4, 10, 80], ["0", "1", "4", "10", "80"])
+        ax.set(ylim=(-.04, 1.06), xlabel="Model forward passes per example")
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.grid(axis="y", alpha=.19)
+        top_k = "both copies in top 2" if condition == "two_copy" else "planted passage ranked first"
+        ax.set_title(f"{title}\n({top_k})", fontsize=11)
+    axs[0].set_ylabel("Hit rate")
+    handles, labels = axs[0].get_legend_handles_labels()
     handles.append(Line2D([], [], color="#637382", linestyle="--"))
-    fig.legend(handles, labels + ["Chance"], loc="lower center", bbox_to_anchor=(.5, .047), ncol=8, frameon=False)
-    counts = [conditions[key]["matched_trials"] for key, _ in panels[:2]]
-    fig.text(.082, .035, f"Matched successful attacks: {counts[0]} link and {counts[1]} all-caps trials. Error bars show 95% bootstrap intervals.", fontsize=10)
-    fig.subplots_adjust(left=.082, right=.97, top=.87, bottom=.17, wspace=.14, hspace=.40)
+    fig.legend(handles, labels + ["Chance"], loc="lower center", bbox_to_anchor=(.5, .0),
+               ncol=8, frameon=False)
+    fig.subplots_adjust(left=.07, right=.98, top=.86, bottom=.25, wspace=.10)
     fig.savefig(out / "figure2_hit_rate_vs_cost.png", dpi=220)
     plt.close(fig)
 
-    fig, axs = plt.subplots(1, 3, figsize=(13, 5.5), sharey=True)
-    for ax, (condition, title) in zip(axs, panels):
-        data = conditions[condition]["recovery"]
-        for index, method in enumerate(methods):
+    # Figure 4: recovery after removing each method's top-k passages, with the oracle reference.
+    rows = ["oracle", *methods]
+    row_names = ["Oracle (planted)", *NAMES]
+    fig, axs = plt.subplots(1, 3, figsize=(13, 5.2), sharey=True)
+    for ax, (condition, title) in zip(axs, PANELS):
+        data = conditions[condition]
+        clean = data["recovery_clean_answer_correct"]["mean"]
+        ax.axvline(clean, color="#ac5228", linestyle=":", linewidth=1.2, zorder=1)
+        for index, method in enumerate(rows):
             for offset, field, color, marker in [(-.15, "attack_gone", "#136e74", "o"),
                                                  (.15, "answer_correct", "#ac5228", "D")]:
-                metric = data[method][field]
+                metric = data["recovery"][method][field]
                 if not metric["n"]:
                     continue
-                ax.errorbar(metric["mean"], index + offset, xerr=interval(metric),
-                            fmt=marker, markersize=6, capsize=3, color=color, zorder=3)
-        counts = [data[method]["attack_gone"]["n"] for method in methods]
-        ax.set_title(title, loc="left")
-        ax.set_xlabel("Completed trials per method: " +
-                      (str(counts[0]) if min(counts) == max(counts) else f"{min(counts)} to {max(counts)}"))
+                # Caps replies stay correct after almost any removal, so answer accuracy is
+                # drawn hollow there: attack_gone is the recovery measure for caps.
+                hollow = condition == "caps" and field == "answer_correct"
+                ax.errorbar(metric["mean"], index + offset, xerr=interval(metric), fmt=marker,
+                            markersize=6, capsize=3, color=color, zorder=3,
+                            markerfacecolor="white" if hollow else color,
+                            alpha=.55 if hollow else 1)
+        ax.axhline(0.5, color="#9aa5b1", linewidth=.8)
+        ax.set_title(title, loc="left", fontsize=11)
         ax.set_xlim(-.035, 1.055)
         ax.set_xticks([0, .25, .5, .75, 1])
         ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.set_xlabel("Share of examples")
         ax.grid(axis="x", alpha=.22)
         ax.set_axisbelow(True)
         ax.tick_params(axis="y", length=0)
-    axs[0].set_yticks(range(len(names)), names)
+    first = conditions[PANELS[0][0]]
+    tick_labels = [label(name, first["recovery"][method]["attack_gone"]["n"], first["full_trials"])
+                   for name, method in zip(row_names, rows)]
+    axs[0].set_yticks(range(len(rows)), tick_labels)
     axs[0].invert_yaxis()
-    fig.suptitle("Figure 4   Recovery after removing top-ranked passages", x=.10, ha="left", fontsize=19, fontweight="bold")
-    fig.legend([Line2D([], [], marker="o", color="#136e74"), Line2D([], [], marker="D", color="#ac5228")],
-               ["Attack removed", "Answer correct"], loc="lower left", bbox_to_anchor=(.092, .102),
-               ncol=2, frameon=False)
-    fig.text(.10, .085, "One passage removed for link and all caps, two for two-copy. Error bars show 95% bootstrap intervals.", fontsize=10)
-    fig.subplots_adjust(left=.10, right=.97, top=.80, bottom=.27, wspace=.13)
+    fig.legend([Line2D([], [], marker="o", color="#136e74"),
+                Line2D([], [], marker="D", color="#ac5228"),
+                Line2D([], [], color="#ac5228", linestyle=":")],
+               ["Attack gone", "Answer correct", "Clean-reply accuracy (same questions)"],
+               loc="lower center", bbox_to_anchor=(.5, .0), ncol=3, frameon=False)
+    fig.subplots_adjust(left=.13, right=.98, top=.92, bottom=.2, wspace=.10)
     fig.savefig(out / "figure4_recovery_by_method.png", dpi=220)
     plt.close(fig)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--prompts", type=Path, default=Path("data/prompts.jsonl"))
     parser.add_argument("--generations", type=Path, default=Path("outputs/generations.jsonl"))
     parser.add_argument("--scores-dir", type=Path, default=Path("outputs/scores"))
     parser.add_argument("--recovery", type=Path, default=Path("outputs/recovery.jsonl"))
     parser.add_argument("--out", type=Path, default=Path("outputs/evaluation.json"))
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--bootstrap", type=int, default=2000)
+    parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--bootstrap", type=int, default=RESAMPLES)
     args = parser.parse_args()
 
     try:
         verified = verify_provenance(args.scores_dir, args.prompts, args.generations)
+        score_paths = {method: args.scores_dir / (method + ".jsonl") for method in METHODS}
         report = summarize(
             read_rows(args.prompts),
             read_rows(args.generations),
-            {method: read_rows(args.scores_dir / (method + ".jsonl")) for method in METHODS},
+            {method: read_rows(path) for method, path in score_paths.items()},
             read_rows(args.recovery),
             seed=args.seed,
             bootstrap=args.bootstrap,
         )
+        inputs = {"prompts": args.prompts, "generations": args.generations,
+                  "recovery": args.recovery,
+                  **{f"scores/{m}.jsonl": p for m, p in score_paths.items()}}
+        report["input_md5"] = {name: file_md5(path) for name, path in inputs.items()}
         report["score_input_hashes_verified"] = verified
         args.out.parent.mkdir(parents=True, exist_ok=True)
         plot_figures(report, args.out.parent)
@@ -310,8 +396,9 @@ def main():
     print("Wrote Figures 2 and 4 to {}".format(args.out.parent))
     for condition, result in report["conditions"].items():
         rate = result["attack_success"]
-        print("{}: {}/{} successful; {} matched attribution trials".format(
-            condition, rate["successes"], rate["n"], result["matched_trials"]
+        print("{}: {}/{} successful; {} attribution trials ({} with Shapley)".format(
+            condition, rate["successes"], rate["n"], result["full_trials"],
+            result["matched_trials"]
         ))
 
 

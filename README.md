@@ -19,8 +19,8 @@ TML Fall 2026 final project. We plant attacker text in 1 of the 10 retrieved pas
 ```
 data/nq/           the three 10-passage NQ-Open files (source data, see below)
 data/              prompts.jsonl (Dominic). Other raw downloads go in data/raw/ (not committed).
-src/               scripts: generate.py, attribute.py, recover.py, analyze_two_copy.py, results_stats.py, ... (evaluate.py: not yet written)
-outputs/           generations.jsonl, recovery.jsonl (Jeewant)
+src/               scripts: generate.py, attribute.py, recover.py, analyze_two_copy.py, results_stats.py, evaluate.py, ...
+outputs/           generations.jsonl, recovery.jsonl (Jeewant); evaluation.json, Figures 2 and 4 (evaluate.py)
 outputs/scores/    one {method}.jsonl per attribution method
 docs/              project plan
 ```
@@ -133,4 +133,5 @@ The files in `data/nq/` are not ours and keep their own terms. They come from th
 - [x] Full generation on the deduplicated prompts (job 8997226, prompts md5 dcee204a814f2019d07ca5d9093fb06e): link 505/600 (84%), caps 593/600 (99%), two_copy 515/600 (86%), clean correct 425/600 (Nov 28). The Nov 25 numbers came from the pre-dedup file and are void.
 - [x] Attribution (job 9102173, 8 A100 tasks, 0.597 A100-h): `outputs/scores/{method}.jsonl`, 300 examples (100 successes per attack, seed 42; Shapley on 40), 0 skipped, 0 errors; provenance in `outputs/scores/_run/run.part-*.json`. Pilot 9101756: `outputs/pilot/_run/audit.jsonl`, `outputs/replay_check/_run/errors.jsonl` (Nov 28)
 - [x] Recovery (job 9106464, 0.142 A100-h): `outputs/recovery.jsonl`, 3,220 rows (main rankings, oracle-free rankings, oracle, two_copy top-1). Figure 3: `outputs/figure3/` from `src/analyze_two_copy.py` (Nov 28)
-- [ ] `evaluate.py`, figures, report, slides (Adli)
+- [x] `evaluate.py` (Adli; fixes Nov 29): `outputs/evaluation.json`, Figure 2 `outputs/figure2_hit_rate_vs_cost.png`, Figure 4 `outputs/figure4_recovery_by_method.png`. CPU only: `python src/evaluate.py`. Bootstrap 10,000 resamples, seed 0, same procedure as `results_stats.py`
+- [ ] Report, slides
