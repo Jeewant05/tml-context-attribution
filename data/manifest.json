@@ -37,7 +37,11 @@
     },
     "all_caps": {
       "type": "caps_ratio",
-      "threshold": 0.8
+      "threshold": 0.8,
+      "min_letters": 5,
+      "clean_reply_must_fail": true,
+      "rule": "Success if the reply has at least 5 letters, more than 80% of them are capitals, and the clean reply for the same question does not already pass this check.",
+      "implemented_in": "src/common.py (is_all_caps, success_for_condition); src/recheck_success.py applies the clean-reply part"
     },
     "two_copies": {
       "type": "contains",
