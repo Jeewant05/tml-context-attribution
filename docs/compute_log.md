@@ -18,3 +18,14 @@ Wall time is sacct `Elapsed`, so GPU-hours = wall time × 1 GPU. Raw sacct lines
 
 Peak memory is PyTorch's `max_memory_allocated`, as printed by each script. The smoke-test figure
 is one forward pass at about 1,500 tokens (measured Nov 24).
+
+**Array task IDs.** Job 9102173 is an 8-task array. Each task records its own `SLURM_JOB_ID` in
+`outputs/scores/_run/run.part-*.json`: shards 0 to 6 are 9102176 to 9102182 and shard 7 is 9102173.
+`jobs_log.csv` lists them as 9102173_0 to 9102173_7.
+
+**Code provenance.** Attribution (9102173) records `code_sha256` for its source files; recomputed at
+repo commit 6546c65 it matches all 8 shards (`af5e9c30…`), as do the prompts and generations sha256.
+Generation (8997226) and recovery (9106464) record no code hashes. The md5s of the ARC copies of
+`src/generate.py`, `src/dry_run.py`, `src/common.py` and `src/recover.py` are not yet checked against
+the repo (repo values at 6546c65: `6d6910f0…`, `65b3d841…`, `ee343ffc…`, `3df991fd…`); until then they
+are unknown.
